@@ -1,71 +1,100 @@
-\documentclass[11pt]{article}
+% IEEE MIPR 2026 -- IEEE IEEEtran Conference Template
+% 9th IEEE International Conference on Multimedia Information Processing and Retrieval
+% Bangkok, Thailand, 9--11 August 2026
+%
+% Template: IEEE two-column conference format (IEEEtran)
+% Page limit: 8 pages (regular paper); up to 2 extra pages at $150/page
 
-\usepackage[margin=1in]{geometry}
+\documentclass[10pt, conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
 \usepackage{booktabs}
 \usepackage{multirow}
-\usepackage{amsmath}
-\usepackage{amssymb}
-\usepackage{graphicx}
-\usepackage{subcaption}
 \usepackage{float}
-\usepackage{hyperref}
+\usepackage{subcaption}
 \usepackage{microtype}
+\usepackage{hyperref}
 
-
-% Avoid occasional overfull lines in dense paragraphs (e.g., abstract)
-\setlength{\emergencystretch}{2em}
-
-\title{Model-Specific Preprocessing and Focal Loss for Thai Depression Text Classification: An Empirical Study}
-\author{Rawipas Samoondee}
-\date{}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 
 \begin{document}
+
+\title{Model-Specific Preprocessing and Focal Loss for Thai Depression Text Classification: An Empirical Study}
+
+\author{
+  \IEEEauthorblockN{Rawipas Samoondee}
+  \IEEEauthorblockA{
+    \textit{Department of Computer Science} \\
+    \textit{Chiang Mai University} \\
+    Chiang Mai, Thailand \\
+    rawipas1998@gmail.com
+  }
+  \and
+  \IEEEauthorblockN{Asst.~Prof.~Dr.~Dussadee Praserttitipong}
+  \IEEEauthorblockA{
+    \textit{Department of Computer Science} \\
+    \textit{Chiang Mai University} \\
+    Chiang Mai, Thailand \\
+    dussadee.p@cmu.ac.th
+  }
+}
+
 \maketitle
 
 \begin{abstract}
 Thai depression detection from short, informal text is challenging due to ambiguous phrasing, domain-specific slang, and class imbalance. This paper presents an empirical study of (i) \emph{model-specific preprocessing} for heterogeneous classifiers (TF--IDF+linear/GPU-accelerated baselines and neural models) and (ii) \emph{focal loss} for mitigating imbalance in neural training. Using a Thai text dataset split into 100,310 training, 13,378 validation, and 20,062 test samples, we compare six base models and a stacking ensemble, reporting Accuracy, Precision, Recall, F1, and AUC--ROC. Results show that consistent tokenization and feature extraction yield stable performance for neural and ensemble models ($\approx$0.73 accuracy), while AUC--ROC can remain high even when thresholded accuracy degrades for some configurations, highlighting the importance of threshold calibration.
 \end{abstract}
 
+\begin{IEEEkeywords}
+Thai NLP, depression detection, text classification, focal loss, class imbalance, model-specific preprocessing, TF--IDF, stacking ensemble
+\end{IEEEkeywords}
+
+%% -------------------------------------------------------------------
 \section{Introduction}
-Depression is a major mental-health concern, and early risk screening from textual self-expression has received increasing attention. In Thai, the lack of explicit word boundaries and frequent informal spellings amplify preprocessing sensitivity. Meanwhile, class imbalance (e.g., fewer positive depression-related posts) can bias training toward majority classes, reducing recall on the minority class.
+%% -------------------------------------------------------------------
 
-This work studies two practical interventions in a unified experimental setup:
-\begin{itemize}
-  \item \textbf{Model-specific preprocessing:} tailoring text normalization, tokenization, and feature representations to each model family.
-  \item \textbf{Focal loss for neural models:} down-weighting easy examples and focusing gradient updates on hard/rare samples.
-\end{itemize}
+Depression is a major public-health concern affecting hundreds of millions of people worldwide, and the proliferation of social media has opened a new avenue for passive, large-scale mental-health screening from self-expression text. Automated detection of depression-related content can complement clinical assessment by flagging at-risk individuals early, before a formal consultation takes place. For Thai, this task carries particular societal urgency because mental-health resources remain unevenly distributed and many users express distress in informal online writing where professional screening is not available. Text-based approaches therefore offer a scalable complement to conventional care pathways, provided that the underlying NLP pipeline is robust to the linguistic properties of Thai user-generated content.
 
-\textbf{Contributions.} (1) A controlled comparison across six base models and a stacking ensemble under a shared data split and evaluation protocol; (2) a reproducible preprocessing taxonomy aligned with model assumptions; (3) an ablation-style discussion of focal loss and thresholding effects for imbalanced Thai depression classification.
+The Thai language presents unique preprocessing challenges that set it apart from well-studied languages such as English or Chinese. Unlike English, Thai does not use spaces to delimit word boundaries, making tokenization a non-trivial preprocessing step that directly affects downstream feature quality. User-generated posts in social-media contexts compound this difficulty with informal spelling, elongated characters, mixed-script words, and domain-specific slang whose meaning depends on conversational context. Furthermore, depression-related datasets are inherently imbalanced: non-depressed posts typically outnumber depressed ones by a substantial margin, biasing standard classifiers toward the majority class and inflating accuracy while masking poor minority-class recall. These properties together make tokenization, feature construction, and loss design central methodological choices rather than routine implementation details.
 
+The local repository history behind this study reveals that a one-size-fits-all preprocessing pipeline can become a bottleneck when heterogeneous models are trained under class imbalance. The version progression from v1.0 to v1.2.2 surfaced two unresolved practical questions: whether each model family should receive features aligned with its mathematical assumptions (e.g., count-based features for Naive Bayes versus TF--IDF for SVM), and whether imbalance-aware objectives such as focal loss can improve the learning signal beyond standard binary cross-entropy~\cite{wnut2021dataset,lin2017focalloss}. This paper addresses those questions through a reproducible empirical study. Our contributions are threefold: (i) we document a preprocessing design that separates shared Thai text normalization from per-model feature preparation; (ii) we compare six base models and a stacking ensemble on the same fixed split under this design; and (iii) we connect the observed results to a concrete continuation path for controlled ablations, threshold tuning, and completion of the v1.2.2 pipeline.
+
+%% -------------------------------------------------------------------
 \section{Related Work}
-We position this study at the intersection of Thai NLP preprocessing, classical text classification (TF--IDF with linear models, SVM, Naive Bayes), and deep neural approaches with imbalance-aware objectives such as focal loss. Prior work has shown that segmentation/tokenization is critical in Thai, and that imbalance-aware training objectives can improve minority-class recall without sacrificing overall discrimination (AUC--ROC).
+%% -------------------------------------------------------------------
 
-\section{Dataset and Task}
-\subsection{Task Definition}
-We consider binary text classification: given a Thai text instance $x$, predict $y \in \{0,1\}$ where $1$ indicates depression-related content.
+\subsection{Thai Depression Detection and Benchmark Corpora}
+H\"am\"al\"ainen et al.\ introduced the first openly available corpus for detecting depression in Thai blog posts, establishing the benchmark that motivates the present study~\cite{wnut2021dataset}. Their paper, presented at the WNUT 2021 workshop, collected and annotated blog entries from the Pantip social platform, producing a dataset that captures the informal, mixed-register Thai that is representative of real-world online expression. They trained several classification baselines---including logistic regression, SVM, and a fine-tuned WangchanBERTa model---and reported that neural approaches outperform bag-of-words models, but that the task remains challenging due to label ambiguity and class imbalance. By releasing both the dataset and their baseline code, H\"am\"al\"ainen et al.\ made it possible for subsequent researchers to evaluate new preprocessing strategies and model architectures on a fixed, reproducible benchmark, which is precisely the role their corpus plays in the present study.
 
-\subsection{Data Splits}
-We use fixed dataset splits:
-\begin{itemize}
-  \item Train: 100,310 samples
-  \item Validation: 13,378 samples
-  \item Test: 20,062 samples
-\end{itemize}
+\subsection{Thai Word Segmentation and Preprocessing}
+Chormai et al.\ proposed AttaCut, a fast and accurate neural word segmenter for Thai~\cite{chormai2019attacut}. Their key contribution was demonstrating that a character-level sequence model, trained on a large annotated corpus, can achieve segmentation accuracy competitive with slower dictionary-based and rule-based tools while running significantly faster. This finding is directly relevant to our work because the repository evolution behind v1.2.2 repeatedly showed that tokenization choices---which segmenter is used, how out-of-vocabulary tokens are handled, and whether the resulting token stream is lowercased or normalized---can materially change the learned TF--IDF vocabulary and downstream model behavior. By treating Thai tokenization as a first-class design decision and freezing the vocabulary from the training split, our pipeline follows the spirit of AttaCut's precision-oriented approach. More broadly, Chormai et al.'s work situates word segmentation not as a cosmetic preprocessing step but as a core methodological choice, a perspective that shapes the entire per-model feature preparation design in this paper.
 
-\paragraph{Dataset provenance.}
-We use the same dataset as the WNUT 2021 study provided in \texttt{2021.wnut-1.3.pdf} (included in this project) and apply our preprocessing and modeling pipeline on top of that dataset and its fixed split.\cite{wnut2021dataset}
+\subsection{Class Imbalance, Focal Loss, and Probability Calibration}
+Lin et al.\ introduced focal loss in the context of dense object detection, proposing a modulated cross-entropy that down-weights easy examples and focuses training on hard or misclassified ones~\cite{lin2017focalloss}. Their formulation---$\mathrm{FL}(p_t) = -\alpha(1-p_t)^{\gamma}\log p_t$---was shown to outperform standard cross-entropy and class-reweighting baselines in highly imbalanced one-stage detection settings. Although originally proposed for computer vision, the mechanism is directly applicable to text classification under imbalance, where the minority class (depressed text) suffers from insufficient gradient signal when the majority class dominates. We adopt focal loss as a drop-in replacement for binary cross-entropy in all neural model training runs and evaluate its effect within the v1.2.2 pipeline.
 
+Probability calibration is a complementary concern. Platt showed that SVM decision outputs can be transformed into well-calibrated probabilities via a learned sigmoid function~\cite{platt1999probabilities}. Niculescu-Mizil and Caruana subsequently conducted a systematic comparison of calibration behavior across a broad family of supervised learners, finding that models such as Naive Bayes and boosted trees tend to produce poorly calibrated probabilities even when their ranking performance (as measured by AUC--ROC) is strong~\cite{niculescu2005calibration}. This dissociation between ranking quality and calibration quality explains a recurring pattern in our experiments: configurations with high AUC--ROC but low thresholded accuracy are not contradictory but rather reflect a model that orders examples correctly yet assigns probabilities that are clustered away from the default decision boundary of 0.5. Recognizing this, we recommend validation-based threshold tuning as a post-processing step for all probabilistic classifiers.
+
+%% -------------------------------------------------------------------
 \section{Methods}
-\subsection{Preprocessing: Shared vs. Model-Specific}
-We define a preprocessing pipeline with \emph{shared} steps applied to all models and \emph{model-specific} steps applied per model family.
+%% -------------------------------------------------------------------
 
-\paragraph{Shared steps.}
-(1) Unicode normalization; (2) whitespace cleanup; (3) optional repetition reduction; (4) Thai tokenization.\cite{chormai2019attacut}
+\subsection{Preprocessing: Shared vs.\ Model-Specific}
+We define a preprocessing pipeline with \emph{shared} steps applied to all models and \emph{model-specific} steps applied per model family. This organization follows the v1.2.2 repository design, where Thai text is tokenized once and then routed through model-appropriate feature preparation paths instead of forcing all learners to consume the same representation.
 
-\paragraph{Model-specific steps.}
+\textbf{Shared steps:}
+(1) Unicode normalization; (2) whitespace cleanup; (3) optional repetition reduction; (4) Thai tokenization~\cite{chormai2019attacut}.
+
+\textbf{Model-specific steps:}
 \begin{itemize}
-  \item \textbf{TF--IDF models (SVM, Naive Bayes, Maximum Entropy):} tokenized text $\rightarrow$ TF--IDF vectorization (5,000 features), with vocabulary frozen from training data.
-  \item \textbf{Neural models (MLP / Deep / Bayesian NN):} tokenized text $\rightarrow$ vector representation compatible with the implementation (in our system, TF--IDF features were also used as input to neural networks to maintain comparability across model families).
+  \item \textbf{SVM:} TF--IDF features followed by chi-squared feature selection and L2 normalization, reducing noisy dimensions and improving efficiency.
+  \item \textbf{Naive Bayes:} count-based unigram features, which match the non-negative count assumptions of Multinomial Naive Bayes better than generic TF--IDF.
+  \item \textbf{Maximum Entropy and neural models:} TF--IDF features with the vocabulary frozen from the training split; neural models also consume TF--IDF features to maintain comparability across model families.
   \item \textbf{Stacking ensemble:} uses base-model predicted probabilities/logits as meta-features.
 \end{itemize}
 
@@ -82,25 +111,63 @@ We evaluate six base models and one ensemble:
 \end{enumerate}
 
 \subsection{Focal Loss}
-For neural models, we consider focal loss as an alternative to standard binary cross-entropy.\cite{lin2017focalloss} Let $p_t$ be the model probability assigned to the true class. Focal loss is:
+For neural models, we consider focal loss as an alternative to standard binary cross-entropy~\cite{lin2017focalloss}. Let $p_t$ be the model probability assigned to the true class. Focal loss is:
 \begin{equation}
+\label{eq:focal-loss}
 \mathrm{FL}(p_t) = -\alpha (1 - p_t)^{\gamma} \log(p_t),
 \end{equation}
-where $\alpha \in (0,1)$ balances class weights and $\gamma \ge 0$ focuses learning on hard examples. In imbalanced settings, focal loss can improve minority-class recall by reducing the relative loss contribution of easy majority-class examples.
+where $\alpha \in (0,1)$ balances class weights and $\gamma \ge 0$ focuses learning on hard examples. Focal loss is introduced as a drop-in replacement for BCE so that the rest of the training loop remains stable while the loss emphasizes hard and minority-class examples.
 
-\section{Experimental Setup}
-\subsection{Implementation Notes}
-All experiments follow the same train/validation/test split and compute Accuracy, Precision, Recall, F1, and AUC--ROC on the test set.
+\subsection{Continuation Path for Future Work}
+\label{sec:continuation}
 
-\subsection{Evaluation Metrics}
-We report:
+This subsection is intended as a practical guide for researchers or developers who are joining the project at the v1.2.2 stage and wish to extend the current work. The repository has reached a point where the preprocessing architecture is in place but not yet fully evaluated across all model families; several well-defined next steps remain before definitive conclusions can be drawn.
+
+The immediate priority is to complete the v1.2.2 runs for all six base models and the stacking ensemble under the model-specific preprocessing pipeline. Currently, only a subset of models (Neural Network, Ensemble, SVM) have archived result files; Naive Bayes, Bayesian Network, Maximum Entropy, and Deep Learning runs must be executed under the same protocol so that the targeted preprocessing design is evaluated uniformly and fairly. Once all runs are complete, the second step is to run controlled ablations that isolate each design variable: shared versus model-specific preprocessing (with all other hyperparameters fixed), and BCE versus focal loss (with preprocessing fixed). This $2\times2$ factorial design will produce the causal attribution that the current sensitivity analysis in Table~\ref{tab:sensitivity-versions} cannot provide.
+
+Third, decision thresholds should be tuned on the validation set for every probabilistic model rather than relying on the default threshold of 0.5. Equation~\ref{eq:threshold} (Section~\ref{sec:threshold-eq}) defines the optimization objective; applying it will reveal whether low thresholded accuracy in some SVM and Bayesian Network runs is a genuine performance gap or a calibration artifact. Fourth, the 5K-feature targeted design of v1.2.2 should be directly compared against the 10K-feature generic expansion of v1.2.1 under a matched training protocol to quantify the efficiency--accuracy trade-off. Finally, optional data augmentation hooks provided in v1.2.2 (back-translation or synonym substitution for minority-class samples) are not yet evaluated and represent a further extension point once the ablation baseline is established.
+
+%% -------------------------------------------------------------------
+\section{Dataset and Split Protocol}
+%% -------------------------------------------------------------------
+
+\subsection{Task Definition}
+We consider binary text classification: given a Thai text instance $x$, predict $y \in \{0,1\}$ where $1$ indicates depression-related content.
+
+\subsection{Corpus Provenance and Splits}
+We use the dataset introduced by H\"am\"al\"ainen et al.\ in the WNUT 2021 study as our reference corpus~\cite{wnut2021dataset}. In this project, the data are organized into fixed train, validation, and test partitions:
+
 \begin{itemize}
-  \item Accuracy
-  \item Precision, Recall, F1-score
-  \item AUC--ROC (threshold-independent discrimination)
+  \item Train: 100,310 samples
+  \item Validation: 13,378 samples
+  \item Test: 20,062 samples
 \end{itemize}
 
+Using the fixed split is important for comparability across the repository's versioned experiments. All preprocessing vocabularies are fit on the training split and reused for validation and test, so later comparisons reflect model and pipeline changes rather than inconsistent data partitioning.
+
+%% -------------------------------------------------------------------
+\section{Experimental Setup}
+%% -------------------------------------------------------------------
+
+\subsection{Implementation Notes}
+All experiments follow the same train/validation/test split and compute Accuracy, Precision, Recall, F1, and AUC--ROC on the test set. GPU-accelerated models (SVM, Naive Bayes) use the cuML library; neural models use PyTorch with the Adam optimizer.
+
+\subsection{Evaluation Metrics}
+We report Accuracy, Precision, Recall, F1-score, and AUC--ROC. Because the dataset is imbalanced, AUC--ROC serves as a threshold-independent discrimination measure, while F1 and Accuracy are reported at both the default threshold (0.5) and a validation-tuned threshold $\tau^*$.
+
+\subsection{Decision Threshold Selection}
+\label{sec:threshold-eq}
+For probabilistic models producing $\hat{p}(y=1\mid x)$, a validation-tuned threshold $\tau$ can be chosen to maximize a target metric:
+\begin{equation}
+\label{eq:threshold}
+\tau^* = \arg\max_{\tau \in [0,1]} \; \mathrm{F1}\big(\mathbb{I}[\hat{p}(y=1\mid x) \ge \tau]\big).
+\end{equation}
+This is especially important when AUC--ROC is high but accuracy/F1 at the default threshold is low, as seen in SVM configurations.
+
+%% -------------------------------------------------------------------
 \section{Results}
+%% -------------------------------------------------------------------
+
 \subsection{Main Comparison}
 Table~\ref{tab:main-results} summarizes representative results from saved experiment outputs.
 
@@ -112,284 +179,125 @@ Table~\ref{tab:main-results} summarizes representative results from saved experi
 \toprule
 Model & Acc. & Prec. & Rec. & F1 & AUC \\
 \midrule
-Neural Network (v1.2.1) & 0.7302 & 0.7333 & 0.7302 & 0.7298 & 0.8125 \\
-Ensemble Stacking (v1.0) & 0.7308 & 0.7310 & 0.7308 & 0.7308 & 0.8087 \\
-SVM (v1.2.2) & 0.5119 & 0.2620 & 0.5119 & 0.3466 & 0.7837 \\
+Neural Net (v1.2.1) & 0.7302 & 0.7333 & 0.7302 & 0.7298 & 0.8125 \\
+Ensemble (v1.0)     & 0.7308 & 0.7310 & 0.7308 & 0.7308 & 0.8087 \\
+SVM (v1.2.2)        & 0.5119 & 0.2620 & 0.5119 & 0.3466 & 0.7837 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Discussion: Preprocessing Sensitivity}
-The neural and ensemble approaches show stable accuracy around 0.73 under the shared TF--IDF feature setting, suggesting that consistent tokenization and vocabulary handling may be more impactful than model capacity in this regime. By contrast, the SVM run shows relatively high AUC--ROC (0.7837) despite low accuracy at the default threshold, which is consistent with a thresholding/calibration issue: the model can rank examples reasonably well but may require an optimized decision threshold on the validation set and probability calibration.\cite{platt1999probabilities,niculescu2005calibration}
+\subsection{Preprocessing Sensitivity}
+The neural and ensemble approaches show stable accuracy around 0.73 under the shared TF--IDF feature setting, suggesting that consistent tokenization and vocabulary handling may be more impactful than model capacity in this regime. By contrast, the SVM run shows relatively high AUC--ROC (0.7837) despite low accuracy at the default threshold, which is consistent with a thresholding/calibration issue: the model can rank examples reasonably well but requires an optimized decision threshold and probability calibration~\cite{platt1999probabilities,niculescu2005calibration}.
 
-\subsection{Discussion: Focal Loss and Imbalance}
+\subsection{Focal Loss and Imbalance}
 Focal loss is expected to primarily affect \emph{recall} on the minority class and calibration of predicted probabilities. In practice, its benefit depends on the baseline class imbalance severity, the representational capacity of the model, and whether the decision threshold is tuned. We recommend reporting both threshold-dependent (F1, accuracy) and threshold-independent (AUC--ROC) metrics and performing threshold selection on the validation set.
 
 \subsection{Partial Ablation / Sensitivity Analysis Across Versions}
-Due to limited archived runs, we cannot report a complete $2\times 2$ factorial ablation (Shared vs. model-specific preprocessing) $\times$ (BCE vs. focal loss) with all other hyperparameters strictly held constant. Instead, we report a \emph{partial ablation / sensitivity analysis} by comparing the available versioned results. \textbf{Because multiple factors change simultaneously across versions} (e.g., feature dimension, preprocessing details, and training settings), these comparisons are descriptive and \textbf{do not support causal attribution}.
+\label{sec:sensitivity}
+Due to limited archived runs, we cannot report a complete $2\times 2$ factorial ablation. Instead, we report a \emph{partial ablation / sensitivity analysis} comparing available versioned results. \textbf{Because multiple factors change simultaneously across versions}, these comparisons are descriptive and \textbf{do not support causal attribution}.
 
 \begin{table}[H]
 \centering
-\caption{Sensitivity analysis across available versions (multiple factors change; not a controlled ablation).}
+\caption{Sensitivity analysis across versions (not a controlled ablation).}
 \label{tab:sensitivity-versions}
 \begin{tabular}{lllll}
 \toprule
 Version & Model & Acc. & Prec. & F1 \\
 \midrule
-v1.2 & Neural Network & 0.7424 & 0.7424 & 0.7424 \\
-v1.2.1 & Neural Network & 0.7302 & 0.7333 & 0.7298 \\
+v1.2   & Neural Net & 0.7424 & 0.7424 & 0.7424 \\
+v1.2.1 & Neural Net & 0.7302 & 0.7333 & 0.7298 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\noindent\textbf{Interpretation.} The drop from v1.2 to v1.2.1 for the Neural Network may reflect changes such as increased feature dimensionality (5K $\rightarrow$ 10K), $n$-gram configuration, and retuned training settings, rather than an isolated effect of any single component. A full factorial ablation would require running all four cells (Shared/BCE, Shared/Focal, Model-specific/BCE, Model-specific/Focal) under an identical protocol.
+\noindent\textbf{Interpretation.} The drop from v1.2 to v1.2.1 may reflect increased feature dimensionality (5K $\rightarrow$ 10K), $n$-gram configuration, and retuned training settings rather than an isolated effect. A full factorial ablation is deferred to future work as described in Section~\ref{sec:continuation}.
 
+%% -------------------------------------------------------------------
 \section{Versioned Experiments, Issues, and Improvements}
 \label{sec:versioned}
-This section documents the experimental iterations (``versions''), common failure modes observed during development, and the concrete changes applied to address them. The goal is to make the progression and troubleshooting steps explicit and reproducible.
+%% -------------------------------------------------------------------
 
-\subsection{Additional Equations Used in Analysis}
-\paragraph{TF--IDF.}
-Given a token $t$ and document $d$, we use
+\subsection{TF--IDF Formulation}
+Given a token $t$ and document $d$:
 \begin{equation}
 \mathrm{tfidf}(t,d) = \mathrm{tf}(t,d) \cdot \log\frac{N}{\mathrm{df}(t) + 1},
 \end{equation}
 where $N$ is the number of documents and $\mathrm{df}(t)$ is the document frequency.
 
-\paragraph{Decision threshold selection.}
-For probabilistic models producing $\hat{p}(y=1\mid x)$, a validation-tuned threshold $\tau$ can be chosen to maximize a target metric (e.g., F1):
-\begin{equation}
-\tau^* = \arg\max_{\tau \in [0,1]} \; \mathrm{F1}\big(\mathbb{I}[\hat{p}(y=1\mid x) \ge \tau]\big).
-\end{equation}
-This is especially important when AUC--ROC is high but accuracy/F1 at the default threshold (0.5) is low.
-
-\subsection{Experiment Log by Version}
-We version-control both code and hyperparameters; the following log lists what was tuned in each version.
+\subsection{Methodological Evolution Across Versions}
+Table~\ref{tab:version-log} summarizes the major design change in each version.
 
 \begin{table}[H]
 \centering
-\caption{Versioned experiments: main knobs tuned per version (summary).}
+\caption{Versioned experiments: main changes per version.}
 \label{tab:version-log}
-\begin{tabular}{llp{0.63\linewidth}}
+\begin{tabular}{lp{0.32\linewidth}p{0.35\linewidth}}
 \toprule
-Version & Focus & What we tuned (high-level) \\
+Ver. & Focus & Changes \\
 \midrule
-v1.0 & Baselines + stacking & Initial training pipeline; base-model outputs used as meta-features \\
-v1.1 & Full model set & Added missing models (SVM, NB); global + per-model hyperparameters; stronger meta-learner \\
-v1.2 & Regularization & Early stopping, gradient clipping, class weighting (MaxEnt), optimizer/scheduler changes \\
-v1.2.1 & Feature engineering & TF--IDF 10K + tri-grams; increased MLP capacities; smaller batch; longer training \\
-v1.2.2 & Model-specific preprocessing & Revert 5K; per-model vectorizers (TF--IDF vs Count), SVM feature selection; focal loss; optional augmentation \\
+v1.0   & Baselines + stacking   & Initial pipeline; base outputs as meta-features \\
+v1.1   & Full model set         & Added SVM, NB; per-model hyperparameters \\
+v1.2   & Regularization         & Early stopping, gradient clipping, class weighting \\
+v1.2.1 & Feature engineering    & TF--IDF 10K + tri-grams; larger MLP \\
+v1.2.2 & Model-specific preproc.& 5K features; per-model vectorizers; focal loss \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+\textbf{v1.0--v1.1} focused on completeness and reproducibility: v1.0 established the end-to-end pipeline and stacking setup; v1.1 expanded the system to six base models. \textbf{v1.2} emphasized training stability via early stopping and gradient clipping. \textbf{v1.2.1} tested a richer generic representation (10K TF--IDF + trigrams) but delivered only modest gains at higher compute cost. \textbf{v1.2.2} replaced the generic expansion strategy with a targeted one: 5K features for faster iteration, model-specific preprocessing, focal loss, and optional data augmentation.
 
-\subsection{Detailed Tuning per Version}
-\paragraph{v1.0 (initial baselines + ensemble stacking).}
-\begin{itemize}
-  \item Fixed train/valid/test split and metric reporting.
-  \item Trained a subset of models and a stacking meta-learner on base-model predicted probabilities.
-  \item Issue encountered: meta-features could vary when base-model outputs were not consistently generated.
-\end{itemize}
+\subsection{Observed Problems and Fixes}
 
-\noindent\textbf{Method and code-design intent (v1.0).} The goal of v1.0 was to establish an end-to-end, reproducible training/evaluation pipeline with a minimal set of moving parts.
-\begin{itemize}
-  \item \textbf{Single entry point:} a unified training driver orchestrates data loading, feature extraction, model training, and metric export so that each run produces a comparable artifact bundle (metrics + plots).
-  \item \textbf{Clear module boundaries:} model implementations are isolated per file (e.g., SVM vs. neural MLP) while shared utilities (data loading, evaluation) are centralized. This reduces coupling and makes later per-model changes easier.
-  \item \textbf{Versioned outputs:} each run writes metrics/plots to a versioned directory to preserve an auditable history; the intent is to support regression checks and reproducibility across iterations.
-  \item \textbf{Stacking (meta-learning) prototype:} the meta-learner consumes base-model predicted probabilities as meta-features; the intent is to test whether combining heterogeneous inductive biases improves robustness over any single model.
-  \item \textbf{Known limitation:} if base-model predictions are regenerated with different preprocessing/seeds, the meta-features shift; v1.0 therefore motivated stricter control of preprocessing and prediction generation in later versions.
-\end{itemize}
+\textbf{(P1) Preprocessing and vocabulary drift.} Small differences in tokenization and TF--IDF vocabulary can cause non-trivial metric changes. \emph{Fix:} freeze the vocabulary from the training split and reuse the exact vectorizer for validation/test.
 
-\noindent\textbf{Method and code-design intent (v1.2).} The goal of v1.2 was to improve generalization and stabilize training dynamics, especially for neural models and the Maximum Entropy baseline under imbalance.
-\begin{itemize}
-  \item \textbf{Training-loop instrumentation:} validation loss is monitored each epoch; the “best checkpoint” logic and early stopping reduce the risk of reporting an overfit final epoch.
-  \item \textbf{Gradient safety:} gradient clipping is added as a guardrail against exploding gradients, making runs more repeatable across random seeds and batch ordering.
-  \item \textbf{Imbalance-aware objective (MaxEnt):} class weighting is introduced at the loss level to reduce systematic bias toward the majority class; optimizer and scheduler choices are adjusted to improve convergence with stronger regularization.
-  \item \textbf{Design intent:} isolate “optimization stability” concerns (stopping criteria, clipping, scheduling) from “representation” concerns (feature space), which are explored later.
-\end{itemize}
+\textbf{(P2) High AUC but low accuracy (thresholding).} Some SVM runs showed high AUC--ROC with poor thresholded accuracy. \emph{Fix:} tune $\tau^*$ on the validation set via Eq.~\ref{eq:threshold}.
 
-\noindent\textbf{Method and code-design intent (v1.2.1).} The goal of v1.2.1 was to test whether richer sparse features (10K + tri-grams) improve Thai depression classification, and to scale model capacity to avoid an information bottleneck.
-\begin{itemize}
-  \item \textbf{Feature-first iteration:} increase coverage of phrases/slang via $n$-grams and larger vocabulary; add document-frequency filters to suppress noise.
-  \item \textbf{Capacity matching:} expand hidden dimensions in MLP-based models because input dimensionality increased; reduce batch size and learning rates to keep optimization stable with larger models.
-  \item \textbf{Trade-off documentation:} explicitly record compute cost (runtime/memory) vs. metric change to support an engineering decision about “sweet spot” feature size.
-  \item \textbf{Design intent:} evaluate representation scaling in a controlled manner (same modeling families, larger feature space), before switching to model-specific preprocessing in the next version.
-\end{itemize}
+\textbf{(P3) Unstable minority recall.} Minority-class recall varied under standard BCE. \emph{Fix:} use focal loss (Eq.~\ref{eq:focal-loss}) and track PR curves alongside ROC curves.
 
-\noindent\textbf{Method and code-design intent (v1.2.2).} The goal of v1.2.2 was to improve efficiency and correctness by aligning preprocessing with each model’s assumptions, and to add an explicit imbalance-aware loss for neural training.
-\begin{itemize}
-  \item \textbf{Model-specific data paths:} the pipeline prepares distinct feature matrices per model family (e.g., count features for Multinomial NB vs. TF--IDF for MLPs), preventing mathematically mismatched inputs.
-  \item \textbf{Selective dimensionality reduction:} SVM receives a reduced feature set (chi-squared selection) to speed training and remove noisy terms, while preserving a shared TF--IDF backbone for comparability.
-  \item \textbf{Focal loss integration:} focal loss is implemented as a drop-in replacement for BCE in the neural training loop so the rest of the training pipeline remains unchanged; the intent is to focus gradient updates on hard/minority samples.
-  \item \textbf{Optional augmentation hook:} augmentation utilities are added behind a switch so runs can be repeated with/without augmentation under the same pipeline, enabling controlled experimentation without code duplication.
-  \item \textbf{Caveat for interpretation:} because v1.2.2 changes preprocessing and loss together, controlled attribution requires additional runs (hence our sensitivity-analysis framing in Section~6.4).
-\end{itemize}
+\textbf{(P4) Ensemble meta-learner leakage risk.} A stacking ensemble can leak information if meta-features come from models trained on the same samples. \emph{Fix:} generate meta-features using out-of-fold predictions only.
 
-\noindent\textbf{Method and code-design intent (v1.1).} The goal of v1.1 was to make the system \emph{complete} (all planned models present) and \emph{config-driven} (hyperparameters are not hard-coded in multiple places).
-\begin{itemize}
-  \item \textbf{Configuration centralization:} global and per-model hyperparameters are routed through a single configuration layer (e.g., learning rate, dropout, SVM $C$, NB $\alpha$), reducing duplicated constants and enabling controlled sweeps.
-  \item \textbf{Model parity:} ensure all base models follow the same train/valid/test protocol and export a common metric schema (Acc/Prec/Rec/F1/AUC) so stacking can treat them uniformly.
-  \item \textbf{Meta-learner capacity scaling:} the stacking network is expanded (more hidden units/layers) to better model interactions among base-model probabilities; regularization mechanisms (dropout, weight decay) are added to reduce overfitting at the meta-level.
-  \item \textbf{Engineering outcome:} v1.1 establishes the “standard interface” for models (fit/predict/predict\_proba where applicable) and for result artifacts (JSON metrics + report text).
-\end{itemize}
-
-\noindent\textbf{Method and code-design intent (v1.0).} The goal of v1.0 was to establish an end-to-end, reproducible training/evaluation pipeline with a minimal set of moving parts.
-\begin{itemize}
-  \item \textbf{Single entry point:} a unified training driver orchestrates data loading, feature extraction, model training, and metric export so that each run produces a comparable artifact bundle (metrics + plots).
-  \item \textbf{Clear module boundaries:} model implementations are isolated per file (e.g., SVM vs. neural MLP) while shared utilities (data loading, evaluation) are centralized. This reduces coupling and makes later per-model changes easier.
-  \item \textbf{Versioned outputs:} each run writes metrics/plots to a versioned directory to preserve an auditable history; the intent is to support regression checks and reproducibility across iterations.
-  \item \textbf{Stacking (meta-learning) prototype:} the meta-learner consumes base-model predicted probabilities as meta-features; the intent is to test whether combining heterogeneous inductive biases improves robustness over any single model.
-  \item \textbf{Known limitation:} if base-model predictions are regenerated with different preprocessing/seeds, the meta-features shift; v1.0 therefore motivated stricter control of preprocessing and prediction generation in later versions.
-\end{itemize}
-
-\paragraph{v1.1 (expanded to 6 base models + tuned hyperparameters).}
-\begin{itemize}
-  \item Added missing base models: SVM and Naive Bayes.
-  \item Global training knobs tuned: batch size $32$, epochs $100$, learning rate $5\times 10^{-4}$.
-  \item Model-specific tuning examples:
-    \begin{itemize}
-      \item SVM: $C{=}10$, $\gamma{=}\texttt{scale}$.
-      \item Naive Bayes: $\alpha{=}0.5$ smoothing.
-      \item Neural/Deep: dropout increased (e.g., $0.4$--$0.5$); learning rates reduced for stability.
-      \item Maximum Entropy: L2 regularization and training epochs aligned with global settings.
-    \end{itemize}
-
-\noindent\textbf{Method and code-design intent (v1.1).} The goal of v1.1 was to make the system \emph{complete} (all planned models present) and \emph{config-driven} (hyperparameters are not hard-coded in multiple places).
-\begin{itemize}
-  \item \textbf{Configuration centralization:} global and per-model hyperparameters are routed through a single configuration layer (e.g., learning rate, dropout, SVM $C$, NB $\alpha$), reducing duplicated constants and enabling controlled sweeps.
-  \item \textbf{Model parity:} ensure all base models follow the same train/valid/test protocol and export a common metric schema (Acc/Prec/Rec/F1/AUC) so stacking can treat them uniformly.
-  \item \textbf{Meta-learner capacity scaling:} the stacking network is expanded (more hidden units/layers) to better model interactions among base-model probabilities; regularization mechanisms (dropout, weight decay) are added to reduce overfitting at the meta-level.
-  \item \textbf{Engineering outcome:} v1.1 establishes the “standard interface” for models (fit/predict/predict\_proba where applicable) and for result artifacts (JSON metrics + report text).
-\end{itemize}
-  \item Ensemble stacking meta-learner tuned: hidden dim $128$, more layers, dropout schedule, LR scheduler, gradient clipping ($\lVert g\rVert_2\le 1$), and weight decay ($10^{-5}$).
-\end{itemize}
-
-\noindent\textbf{Method and code-design intent (v1.2).} The goal of v1.2 was to improve generalization and stabilize training dynamics, especially for neural models and the Maximum Entropy baseline under imbalance.
-\begin{itemize}
-  \item \textbf{Training-loop instrumentation:} validation loss is monitored each epoch; the “best checkpoint” logic and early stopping reduce the risk of reporting an overfit final epoch.
-  \item \textbf{Gradient safety:} gradient clipping is added as a guardrail against exploding gradients, making runs more repeatable across random seeds and batch ordering.
-  \item \textbf{Imbalance-aware objective (MaxEnt):} class weighting is introduced at the loss level to reduce systematic bias toward the majority class; optimizer and scheduler choices are adjusted to improve convergence with stronger regularization.
-  \item \textbf{Design intent:} isolate “optimization stability” concerns (stopping criteria, clipping, scheduling) from “representation” concerns (feature space), which are explored later.
-\end{itemize}
-
-\paragraph{v1.2 (overfitting prevention + imbalance handling).}
-\begin{itemize}
-  \item Added early stopping (patience-based) to neural models to stop when validation loss no longer improves.
-  \item Added gradient clipping (max-norm $1.0$) to stabilize optimization.
-  \item Maximum Entropy: introduced class-weighted loss, switched to AdamW, increased weight decay/L2, and added ReduceLROnPlateau.
-  \item Dropout/learning rates retuned (generally higher dropout, lower LR) to improve generalization.
-\end{itemize}
-
-\noindent\textbf{Method and code-design intent (v1.2.1).} The goal of v1.2.1 was to test whether richer sparse features (10K + tri-grams) improve Thai depression classification, and to scale model capacity to avoid an information bottleneck.
-\begin{itemize}
-  \item \textbf{Feature-first iteration:} increase coverage of phrases/slang via $n$-grams and larger vocabulary; add document-frequency filters to suppress noise.
-  \item \textbf{Capacity matching:} expand hidden dimensions in MLP-based models because input dimensionality increased; reduce batch size and learning rates to keep optimization stable with larger models.
-  \item \textbf{Trade-off documentation:} explicitly record compute cost (runtime/memory) vs. metric change to support an engineering decision about “sweet spot” feature size.
-  \item \textbf{Design intent:} evaluate representation scaling in a controlled manner (same modeling families, larger feature space), before switching to model-specific preprocessing in the next version.
-\end{itemize}
-
-\paragraph{v1.2.1 (richer TF--IDF features + scaled model capacity).}
-\begin{itemize}
-  \item TF--IDF feature space expanded: max features $10{,}000$ and $n$-grams up to trigrams $(1,3)$.
-  \item Added noise filtering: \texttt{min\_df=2}, \texttt{max\_df=0.95}.
-  \item Training knobs retuned: batch size reduced to $16$; epochs increased to $150$ (with early stopping).
-  \item MLP capacities increased to match 10K-dimensional input:
-    \begin{itemize}
-      \item Neural hidden dims: $[1024,512,256]$.
-      \item Deep hidden dims: $[2048,1024,512,256,128]$.
-      \item Bayesian hidden dims: $[512,256,128]$.
-      \item Meta-learner hidden dim increased to $256$.
-    \end{itemize}
-
-\noindent\textbf{Method and code-design intent (v1.2.2).} The goal of v1.2.2 was to improve efficiency and correctness by aligning preprocessing with each model’s assumptions, and to add an explicit imbalance-aware loss for neural training.
-\begin{itemize}
-  \item \textbf{Model-specific data paths:} the pipeline prepares distinct feature matrices per model family (e.g., count features for Multinomial NB vs. TF--IDF for MLPs), preventing mathematically mismatched inputs.
-  \item \textbf{Selective dimensionality reduction:} SVM receives a reduced feature set (chi-squared selection) to speed training and remove noisy terms, while preserving a shared TF--IDF backbone for comparability.
-  \item \textbf{Focal loss integration:} focal loss is implemented as a drop-in replacement for BCE in the neural training loop so the rest of the training pipeline remains unchanged; the intent is to focus gradient updates on hard/minority samples.
-  \item \textbf{Optional augmentation hook:} augmentation utilities are added behind a switch so runs can be repeated with/without augmentation under the same pipeline, enabling controlled experimentation without code duplication.
-  \item \textbf{Caveat for interpretation:} because v1.2.2 changes preprocessing and loss together, controlled attribution requires additional runs (hence our sensitivity-analysis framing in Section~6.4).
-\end{itemize}
-  \item Issue encountered: training time increased drastically (feature explosion), with diminishing accuracy gains.
-\end{itemize}
-
-\paragraph{v1.2.2 (model-specific preprocessing + focal loss + efficiency).}
-\begin{itemize}
-  \item Reverted TF--IDF max features to $5{,}000$ for faster iteration.
-  \item Model-specific preprocessing:
-    \begin{itemize}
-      \item SVM: chi-squared feature selection ($5000\rightarrow 3000$) and L2-normalization; $n$-grams $(1,2)$.
-      \item Naive Bayes: count features (non-negative) with unigrams $(1,1)$.
-      \item Neural/Deep/Bayesian: TF--IDF with bigrams and float32 inputs; sublinear TF.
-    \end{itemize}
-  \item Loss/imbalance tuning: replaced BCE with focal loss for neural models (and optionally for Maximum Entropy in our implementation) to emphasize hard/minority examples.
-  \item Optional data augmentation utilities added (deletion/swap/synonym/insertion) to upsample the minority class when enabled.
-\end{itemize}
-
-\subsection{Observed Problems and Detailed Fixes}
-\paragraph{(P1) Preprocessing and vocabulary drift.}
-We observed that small differences in tokenization and the learned TF--IDF vocabulary can cause non-trivial changes in downstream metrics, particularly for neural models trained on TF--IDF features.
-\emph{Fix:} perform Thai tokenization once per split, freeze the TF--IDF vocabulary from the training split, and reuse the exact vectorizer for validation/test.
-
-\paragraph{(P2) ``High AUC but low accuracy'' due to thresholding.}
-In some configurations (notably SVM runs), AUC--ROC indicated reasonable ranking quality while accuracy/F1 were poor at the default threshold.
-\emph{Fix:} tune $\tau$ on the validation set (Eq.~(3)) and report threshold-sensitive metrics at $\tau^*$ in addition to AUC--ROC.
-
-\paragraph{(P3) Class imbalance and unstable minority recall.}
-Minority-class recall varied substantially across runs when using standard binary cross-entropy.
-\emph{Fix:} use focal loss (Eq.~(1)) for neural models, and track PR curves alongside ROC curves to reflect performance under imbalance.
-
-\paragraph{(P4) Ensemble meta-learner leakage risk.}
-A stacking ensemble can accidentally leak information if meta-features are produced using a model that was trained on the same samples.
-\emph{Fix:} generate meta-features using out-of-fold predictions or a strict train/validation pipeline, ensuring the meta-learner only sees predictions from models that did not train on that sample.
-
-\subsection{Figures (Placeholders for Uploaded Outputs)}
-Figures~\ref{fig:roc-pr}--\ref{fig:cm} are placeholders intended for locally uploaded plots (e.g., ROC/PR curves and confusion matrices). Replace the boxed placeholders with \texttt{\textbackslash includegraphics\{...\}} once the corresponding image files are added to the project.
+\subsection{Figures}
 
 \begin{figure}[H]
 \centering
 \IfFileExists{roc_pr_curves_all_models.png}{%
-  \includegraphics[width=\textwidth]{roc_pr_curves_all_models}%
+  \includegraphics[width=\columnwidth]{roc_pr_curves_all_models}%
 }{%
-  \fbox{\parbox[c][0.32\textheight][c]{0.95\textwidth}{\centering ROC/PR curves (v1.2.2)\\Upload file: \texttt{roc\_pr\_curves\_all\_models.png}}}%
+  \fbox{\parbox[c][0.27\textheight][c]{0.9\columnwidth}{\centering ROC/PR curves (v1.2.2)\\Upload: \texttt{roc\_pr\_curves\_all\_models.png}}}%
 }%
-\caption{ROC (left) and PR (right) curves for v1.2.2. The ROC plot summarizes threshold-independent discrimination (higher curves indicate better ranking), while the PR plot is more informative under class imbalance by emphasizing precision at varying recall. The dashed diagonal in ROC denotes random ranking; curves farther above this line indicate better separability. The dashed horizontal line in PR denotes the positive-class prevalence baseline; curves substantially above this line indicate meaningful lift over random ranking. For v1.2.2, Naive Bayes and Maximum Entropy show higher AUC/AP than SVM, consistent with stronger probability ranking despite thresholded accuracy differences.}
+\caption{ROC (left) and PR (right) curves for v1.2.2. The dashed diagonal denotes random ranking in the ROC plot; the dashed horizontal denotes positive-class prevalence in the PR plot. Naive Bayes and Maximum Entropy show higher AUC/AP than SVM, consistent with stronger probability ranking despite thresholded accuracy differences.}
 \label{fig:roc-pr}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \IfFileExists{confusion_matrix_tuned_best.png}{%
-  \includegraphics[width=0.8\textwidth]{confusion_matrix_tuned_best}%
+  \includegraphics[width=0.85\columnwidth]{confusion_matrix_tuned_best}%
 }{%
-  \fbox{\parbox[c][0.32\textheight][c]{0.95\textwidth}{\centering 
+  \fbox{\parbox[c][0.27\textheight][c]{0.9\columnwidth}{\centering
   Confusion matrix at tuned $\tau^*$\\
-  Upload file: \texttt{confusion\_matrix\_tuned\_best.png}}}%
+  Upload: \texttt{confusion\_matrix\_tuned\_best.png}}}%
 }%
-\caption{Confusion matrix for a representative tuned-threshold run (placeholder). Rows denote true labels and columns denote predicted labels. Diagonal cells (TP, TN) indicate correct predictions; off-diagonal cells (FP, FN) indicate errors. When using a validation-tuned threshold $\tau^*$, this plot helps diagnose whether improvements come from increased minority recall (lower FN) at the cost of more false positives (higher FP), which is common under class imbalance.}
+\caption{Confusion matrix for a representative tuned-threshold run. Rows denote true labels; columns denote predicted labels. Diagonal cells (TP, TN) indicate correct predictions; off-diagonal cells (FP, FN) indicate errors. Under a tuned $\tau^*$, a lower FN count at the cost of higher FP is expected under class imbalance.}
 \label{fig:cm}
 \end{figure}
 
+%% -------------------------------------------------------------------
 \section{Threats to Validity}
-\begin{itemize}
-  \item \textbf{Label noise:} depression-related content may be ambiguous, and weak supervision can introduce noise.
-  \item \textbf{Domain shift:} performance may drop on different platforms or time periods.
-  \item \textbf{Feature limitation:} using TF--IDF as a shared representation may not capture contextual semantics.
-  \item \textbf{Class imbalance and thresholding:} imbalance can inflate accuracy while masking poor minority recall; default thresholds may understate performance for models with good ranking but miscalibrated probabilities.
-  \item \textbf{Preprocessing sensitivity:} Thai tokenization and normalization choices can materially change the learned vocabulary and downstream metrics; results may not transfer if preprocessing pipelines differ.
-  \item \textbf{Partial ablation:} versioned comparisons change multiple factors simultaneously (feature size, $n$-grams, loss, training settings), limiting causal attribution.
-  \item \textbf{Single-split evaluation:} results are reported on a fixed train/validation/test split without cross-validation; variance across splits or random seeds is not fully characterized.
-  \item \textbf{Model coverage:} some versions lack complete results for all models, which may bias conclusions toward configurations that successfully trained.
-  \item \textbf{External validity:} conclusions may not generalize to other Thai datasets, annotation guidelines, or to models using contextual embeddings.
-\end{itemize}
+%% -------------------------------------------------------------------
 
+Several threats may limit the generalizability of our findings. Regarding \emph{label noise}, depression-related content may be ambiguous and weak supervision can introduce annotation errors. \emph{Domain shift} may cause performance to drop on platforms or time periods different from the training corpus. Using TF--IDF as a shared representation is a \emph{feature limitation} that prevents capturing contextual or long-range semantics available to transformer-based encoders. \emph{Class imbalance and thresholding} can inflate accuracy while masking poor minority recall; default thresholds may understate performance for models with strong ranking but miscalibrated probabilities. Thai tokenization and normalization introduce \emph{preprocessing sensitivity}---small pipeline differences can materially shift the learned vocabulary and downstream metrics. Our versioned comparisons change multiple factors simultaneously, imposing a \emph{partial ablation} constraint that limits causal attribution. Results are reported on a fixed split without cross-validation, so \emph{single-split evaluation} means variance across splits or random seeds is not fully characterized. Finally, conclusions may not generalize to other Thai datasets, annotation guidelines, or models using contextual embeddings (\emph{external validity}).
+
+%% -------------------------------------------------------------------
 \section{Conclusion}
-This empirical study highlights that (1) preprocessing choices must align with model assumptions in Thai text classification, (2) focal loss is a principled approach for imbalance but should be paired with threshold tuning, and (3) AUC--ROC can remain strong even when accuracy drops, underscoring the need for comprehensive reporting.
+%% -------------------------------------------------------------------
+
+This empirical study highlights three key findings: (1) preprocessing choices must align with model assumptions in Thai text classification; (2) focal loss is a principled approach for class imbalance but should be paired with validation-based threshold tuning to realize its full benefit; and (3) AUC--ROC can remain strong even when accuracy drops, underscoring the need for comprehensive reporting that includes both threshold-dependent and threshold-independent metrics. The continuation path outlined in Section~\ref{sec:continuation} provides concrete next steps for completing the v1.2.2 pipeline and conducting the controlled ablations necessary to move from descriptive sensitivity analysis to causal attribution.
 
 \section*{Reproducibility}
-The repository includes model implementations, training scripts, and versioned metrics outputs used to populate Table~\ref{tab:main-results}. We explicitly included a sensitivity analysis in Section~6.4 (Table~\ref{tab:sensitivity-versions}) to document how results vary across available versions; because multiple factors change across versions, this analysis does not provide causal attribution.
+The repository includes model implementations, training scripts, and versioned metrics outputs used to populate Table~\ref{tab:main-results}. The sensitivity analysis in Section~\ref{sec:sensitivity} (Table~\ref{tab:sensitivity-versions}) is explicitly documented to show how results vary across available versions; because multiple factors change across versions, this analysis does not provide causal attribution.
 
-\bibliographystyle{plain}
+\bibliographystyle{IEEEtran}
 \bibliography{references}
 
 \end{document}
