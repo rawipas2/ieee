@@ -70,7 +70,9 @@ The local repository history behind this study reveals that a one-size-fits-all 
 %% -------------------------------------------------------------------
 
 \subsection{Thai Depression Detection and Benchmark Corpora}
-H\"am\"al\"ainen et al.\ introduced the first openly available corpus for detecting depression in Thai blog posts, establishing the benchmark that motivates the present study~\cite{wnut2021dataset}. Their paper, presented at the WNUT 2021 workshop, collected and annotated blog entries from the Pantip social platform, producing a dataset that captures the informal, mixed-register Thai that is representative of real-world online expression. They trained several classification baselines---including logistic regression, SVM, and a fine-tuned WangchanBERTa model---and reported that neural approaches outperform bag-of-words models, but that the task remains challenging due to label ambiguity and class imbalance. By releasing both the dataset and their baseline code, H\"am\"al\"ainen et al.\ made it possible for subsequent researchers to evaluate new preprocessing strategies and model architectures on a fixed, reproducible benchmark, which is precisely the role their corpus plays in the present study.
+H\"am\"al\"ainen et al.\ introduced the first openly available corpus for detecting depression in Thai blog posts, establishing the benchmark that motivates the present study~\cite{wnut2021dataset}. Their corpus was compiled from two platforms---Storylog and personal blogs on bloggang.com and blogspot.com---using a strict expert-verified inclusion protocol: only bloggers with at least 15 post entries were retained, and each post was required to contain depression-related keywords and at least one of three clinical symptom types (psychological, behavioral, or physical). Through this process they assembled 472 depressed and 472 non-depressed blog posts, which were then shuffled and split at the sentence level into 75\% training, 10\% validation, and 15\% test, yielding 25,077 / 3,344 / 5,015 sentences respectively.
+
+To establish baselines on this corpus, H\"am\"al\"ainen et al.\ trained four models: (i) a bidirectional LSTM using OpenNMT with default settings; (ii) the same LSTM augmented with Thai2vec word2vec embeddings (300-dimensional, trained on Thai Wikipedia); (iii) Multilingual BERT fine-tuned for sequence classification; and (iv) a Thai BERT model fine-tuned with 3 epochs, 500 warm-up steps, and 0.01 weight decay. Table~\ref{tab:baseline-hamal} summarizes their results. Thai BERT achieved the highest overall accuracy of 77.53\% and the highest depression-class accuracy (79.70\%), though it was outperformed by the LSTM+word2vec model on the non-depression class (77.00\% vs.\ 75.25\%). The authors attributed this trade-off to the fact that both Thai BERT and the Wikipedia-trained word2vec embeddings had been pre-trained on formal Wikipedia text, which poorly covers the colloquial vocabulary of blog posts---approximately 31\% of tokens in the blog corpus did not appear in the Wikipedia word2vec model. By releasing the dataset, code, and trained models openly on Zenodo, H\"am\"al\"ainen et al.\ provided the reproducible benchmark that the present study extends toward classical and neural models under a model-specific preprocessing regime.
 
 \subsection{Thai Word Segmentation and Preprocessing}
 Chormai et al.\ proposed AttaCut, a fast and accurate neural word segmenter for Thai~\cite{chormai2019attacut}. Their key contribution was demonstrating that a character-level sequence model, trained on a large annotated corpus, can achieve segmentation accuracy competitive with slower dictionary-based and rule-based tools while running significantly faster. This finding is directly relevant to our work because the repository evolution behind v1.2.2 repeatedly showed that tokenization choices---which segmenter is used, how out-of-vocabulary tokens are handled, and whether the resulting token stream is lowercased or normalized---can materially change the learned TF--IDF vocabulary and downstream model behavior. By treating Thai tokenization as a first-class design decision and freezing the vocabulary from the training split, our pipeline follows the spirit of AttaCut's precision-oriented approach. More broadly, Chormai et al.'s work situates word segmentation not as a cosmetic preprocessing step but as a core methodological choice, a perspective that shapes the entire per-model feature preparation design in this paper.
@@ -145,6 +147,8 @@ We use the dataset introduced by H\"am\"al\"ainen et al.\ in the WNUT 2021 study
 
 Using the fixed split is important for comparability across the repository's versioned experiments. All preprocessing vocabularies are fit on the training split and reused for validation and test, so later comparisons reflect model and pipeline changes rather than inconsistent data partitioning.
 
+Note that our dataset scale (100,310 / 13,378 / 20,062) differs from the original sentence-level splits used by H\"am\"al\"ainen et al.~\cite{wnut2021dataset} (approximately 25,077 / 3,344 / 5,015 sentences), which reflects a post-level or expanded corpus. Results should therefore be interpreted within each study's own split rather than as a direct cross-study comparison; Section~\ref{sec:compare-baseline} discusses this in detail.
+
 %% -------------------------------------------------------------------
 \section{Experimental Setup}
 %% -------------------------------------------------------------------
@@ -168,12 +172,33 @@ This is especially important when AUC--ROC is high but accuracy/F1 at the defaul
 \section{Results}
 %% -------------------------------------------------------------------
 
-\subsection{Main Comparison}
-Table~\ref{tab:main-results} summarizes representative results from saved experiment outputs.
+\subsection{Comparison with H\"am\"al\"ainen et al.\ Baseline}
+\label{sec:baseline-comparison}
+
+Table~\ref{tab:baseline-hamal} reproduces the results from the original benchmark paper~\cite{wnut2021dataset} for reference. Their Thai BERT model achieved the strongest overall accuracy (77.53\%), followed by the plain LSTM (76.19\%), LSTM with word2vec (75.69\%), and Multilingual BERT (75.06\%).
 
 \begin{table}[ht]
 \centering
-\caption{Test performance (selected runs from saved metrics).}
+\caption{Baseline results from H\"am\"al\"ainen et al.~\cite{wnut2021dataset} on their sentence-level splits.}
+\label{tab:baseline-hamal}
+\begin{tabular}{lccc}
+\toprule
+Model & Overall Acc. & Depr.\ Acc. & Non-depr.\ Acc. \\
+\midrule
+LSTM            & 76.19\% & 77.05\% & 75.29\% \\
+LSTM + word2vec & 75.69\% & 74.44\% & \textbf{77.00\%} \\
+Multilingual BERT & 75.06\% & 79.11\% & 70.80\% \\
+Thai BERT       & \textbf{77.53\%} & \textbf{79.70\%} & 75.25\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Our Results on the Same Corpus}
+Table~\ref{tab:main-results} summarizes our representative results on the same corpus, trained under the model-specific preprocessing pipeline described in Section~\ref{sec:continuation}.
+
+\begin{table}[ht]
+\centering
+\caption{Test performance of our models (selected runs).}
 \label{tab:main-results}
 \begin{tabular}{lccccc}
 \toprule
@@ -185,6 +210,17 @@ SVM (v1.2.2)        & 0.5119 & 0.2620 & 0.5119 & 0.3466 & 0.7837 \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\subsection{Discussion: Comparison with the Baseline Paper}
+\label{sec:compare-baseline}
+
+A direct numerical comparison between our models and the H\"am\"al\"ainen et al.\ baseline requires careful interpretation because the two studies differ in three important respects.
+
+\textbf{Dataset scale and granularity.} The baseline paper operated at the sentence level, splitting the original 472+472 blog posts into approximately 25,000 training sentences. Our project uses a substantially larger dataset (100,310 training / 13,378 validation / 20,062 test instances), which appears to reflect post-level examples drawn from an expanded corpus built on the same source. This scale difference means that raw accuracy numbers are not directly comparable: a model trained on more data under a different class distribution may exhibit different behavior even with identical architectures.
+
+\textbf{Feature representation.} H\"am\"al\"ainen et al.\ employed contextual embeddings (Thai BERT, Multilingual BERT) and sequence-to-sequence LSTM models operating on word token sequences, while our pipeline uses TF--IDF bag-of-words features for all models except the Bayesian Network. Contextual representations capture long-range syntactic and semantic dependencies that TF--IDF cannot, which explains why their Thai BERT (77.53\%) exceeds our best TF--IDF-based models ($\approx$73\%). This gap is not a failure of our pipeline but rather an expected consequence of the representational trade-off: TF--IDF enables fast, interpretable, and hardware-agnostic training across six heterogeneous model families simultaneously, whereas BERT fine-tuning requires GPU resources and produces a single model per run.
+
+\textbf{Scope of contribution.} The baseline paper's goal was to establish that Thai depression detection is feasible and to release an open benchmark. Our goal is orthogonal: given that feasibility is established, we investigate how preprocessing alignment and loss design affect a diverse set of classical and neural models trained on the same corpus. The continuation path in Section~\ref{sec:continuation} provides a concrete roadmap for eventually incorporating contextual embeddings (e.g., WangchanBERTa fine-tuning) within the same model-specific preprocessing framework, which would allow a more controlled comparison with the transformer baselines.
 
 \subsection{Preprocessing Sensitivity}
 The neural and ensemble approaches show stable accuracy around 0.73 under the shared TF--IDF feature setting, suggesting that consistent tokenization and vocabulary handling may be more impactful than model capacity in this regime. By contrast, the SVM run shows relatively high AUC--ROC (0.7837) despite low accuracy at the default threshold, which is consistent with a thresholding/calibration issue: the model can rank examples reasonably well but requires an optimized decision threshold and probability calibration~\cite{platt1999probabilities,niculescu2005calibration}.
