@@ -2,53 +2,67 @@
 % 9th IEEE International Conference on Multimedia Information Processing and Retrieval
 % Bangkok, Thailand, 9--11 August 2026
 %
-% Template: IEEE two-column conference format (IEEEtran)
+% Based on bare_conf.tex V1.4b by Michael Shell
 % Page limit: 8 pages (regular paper); up to 2 extra pages at $150/page
 
-\documentclass[10pt, conference]{IEEEtran}
+\documentclass[conference]{IEEEtran}
 
+% *** CITATION PACKAGES ***
 \usepackage{cite}
+
+% *** MATH PACKAGES ***
 \usepackage{amsmath,amssymb,amsfonts}
-\usepackage{algorithmic}
-\usepackage{graphicx}
-\usepackage{textcomp}
-\usepackage{xcolor}
+
+% *** GRAPHICS RELATED PACKAGES ***
+\ifCLASSINFOpdf
+  \usepackage[pdftex]{graphicx}
+\else
+  \usepackage[dvips]{graphicx}
+\fi
+
+% *** TABLE PACKAGES ***
 \usepackage{booktabs}
 \usepackage{multirow}
-\usepackage{float}
-\usepackage{subcaption}
-\usepackage{microtype}
-\usepackage{hyperref}
 
-\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
-    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+% *** FLOAT CONTROL ***
+\usepackage{float}
+
+% *** URL HANDLING (prevents reference overflow) ***
+\usepackage{url}
+
+% correct bad hyphenation here
+\hyphenation{op-tical net-works semi-conduc-tor}
 
 \begin{document}
 
 \title{Model-Specific Preprocessing and Focal Loss for Thai Depression Text Classification: An Empirical Study}
 
-\author{
-  \IEEEauthorblockN{Rawipas Samoondee}
-  \IEEEauthorblockA{
-    \textit{Department of Computer Science} \\
-    \textit{Chiang Mai University} \\
-    Chiang Mai, Thailand \\
-    rawipass\_s@cmu.ac.th
-  }
-  \and
-  \IEEEauthorblockN{Asst.~Prof.~Dr.~Dussadee Praserttitipong}
-  \IEEEauthorblockA{
-    \textit{Department of Computer Science} \\
-    \textit{Chiang Mai University} \\
-    Chiang Mai, Thailand \\
-    dussadee.p@cmu.ac.th
-  }
-}
+\author{\IEEEauthorblockN{Rawipas Samoondee}
+\IEEEauthorblockA{Department of Computer Science\\
+Chiang Mai University\\
+Chiang Mai, Thailand\\
+Email: rawipass\_s@cmu.ac.th}
+\and
+\IEEEauthorblockN{Dussadee Praserttitipong}
+\IEEEauthorblockA{Department of Computer Science\\
+Chiang Mai University\\
+Chiang Mai, Thailand\\
+Email: dussadee.p@cmu.ac.th}}
 
 \maketitle
 
+% For peer review papers, you can put extra information on the cover
+% page as needed:
+% \ifCLASSOPTIONpeerreview
+% \begin{center} \bfseries EDICS Category: 3-BBND \end{center}
+% \fi
+%
+% For peerreview papers, this IEEEtran command inserts a page break and
+% creates the second title. It will be ignored for other modes.
+\IEEEpeerreviewmaketitle
+
 \begin{abstract}
-Thai depression detection from short, informal text is challenging due to ambiguous phrasing, domain-specific slang, and class imbalance. This paper presents a fully factorial empirical study of two design axes: (i) \emph{model-specific preprocessing} (shared TF--IDF vs.\ per-model feature preparation) and (ii) \emph{focal loss} (BCE vs.\ FL) for mitigating class imbalance in neural training. Using a Thai blog dataset split into 100,310 training, 13,378 validation, and 20,062 test samples, we evaluate six base models and a stacking ensemble under all four combinations of these factors, reporting Accuracy, Precision, Recall, F1, and AUC--ROC. Results show that Maximum Entropy with shared TF--IDF and BCE achieves the highest accuracy at \textbf{76.29\%} (AUC--ROC 0.8463), within 1.24 percentage points of Thai BERT (77.53\%) without any GPU or pre-trained language model. Focal Loss reliably amplifies depression-class recall---rising from 78.42\% to 95.99\% for Maximum Entropy---but induces a consistent accuracy trade-off of approximately 5.3 percentage points for that model. Model-specific preprocessing yields a statistically interpretable gain only for Naive Bayes (+0.82\% accuracy, +0.78\% depression recall), confirming that preprocessing benefit is model-family-dependent. SVM remains degenerate under all four factorial conditions and is excluded from factorial analysis; the stable v1.2 SVM (75.19\% accuracy, AUC--ROC 0.8307) serves as the reference. Together, these findings provide an evidence-based guide for practitioners who must choose between maximizing accuracy and maximizing minority-class sensitivity in Thai text classification.
+Thai depression detection from short, informal text is challenging due to ambiguous phrasing, domain-specific slang, and class imbalance. This paper presents a fully factorial empirical study of two design axes: (i) \emph{model-specific preprocessing} (shared TF--IDF vs.\ per-model feature preparation) and (ii) \emph{focal loss} (BCE vs.\ FL) for mitigating class imbalance in neural training. Using the Thai blog dataset of H\"am\"al\"ainen et al.\ with identical sentence-level splits of 25,077 training, 3,344 validation, and 5,015 test samples~\cite{wnut2021dataset}, we evaluate six base models and a stacking ensemble under all four combinations of these factors, reporting Accuracy, Precision, Recall, F1, and AUC--ROC. Results show that Maximum Entropy with shared TF--IDF and BCE achieves the highest accuracy at \textbf{76.29\%} (AUC--ROC 0.8463), within 1.24 percentage points of Thai BERT (77.53\%) without any GPU or pre-trained language model. Focal Loss reliably amplifies depression-class recall---rising from 78.42\% to 95.99\% for Maximum Entropy---but induces a consistent accuracy trade-off of approximately 5.3 percentage points for that model. Model-specific preprocessing yields a statistically interpretable gain only for Naive Bayes (+0.82\% accuracy, +0.78\% depression recall), confirming that preprocessing benefit is model-family-dependent. SVM remains degenerate under all four factorial conditions and is excluded from factorial analysis; the stable v1.2 SVM (75.19\% accuracy, AUC--ROC 0.8307) serves as the reference. Together, these findings provide an evidence-based guide for practitioners who must choose between maximizing accuracy and maximizing minority-class sensitivity in Thai text classification.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -141,17 +155,17 @@ The four resulting experimental conditions---\emph{Shared+BCE}, \emph{Shared+Foc
 We consider binary text classification: given a Thai text instance $x$, predict $y \in \{0,1\}$ where $1$ indicates depression-related content.
 
 \subsection{Corpus Provenance and Splits}
-We use the dataset introduced by H\"am\"al\"ainen et al.\ in the WNUT 2021 study as our reference corpus~\cite{wnut2021dataset}. In this project, the data are organized into fixed train, validation, and test partitions:
+We use the dataset introduced by H\"am\"al\"ainen et al.~\cite{wnut2021dataset} without modification. The corpus was compiled from Thai blog posts (Storylog, bloggang.com, and blogspot.com), yielding 472 depressed and 472 non-depressed authors. Hämäläinen et al.\ split the data at the sentence level with a 75\%/10\%/15\% ratio; we use the \emph{identical} fixed partitions:
 
 \begin{itemize}
-  \item Train: 100,310 samples
-  \item Validation: 13,378 samples
-  \item Test: 20,062 samples
+  \item Train: 25,077 sentences (depression: 12,837 / non-depression: 12,240)
+  \item Validation: 3,344 sentences (depression: 1,712 / non-depression: 1,632)
+  \item Test: 5,015 sentences (depression: 2,567 / non-depression: 2,448)
 \end{itemize}
 
-Using the fixed split is important for comparability across the repository's versioned experiments. All preprocessing vocabularies are fit on the training split and reused for validation and test, so later comparisons reflect model and pipeline changes rather than inconsistent data partitioning.
+Because our experiments use exactly the same splits as H\"am\"al\"ainen et al., accuracy results are directly comparable across the two studies without any cross-study caveat. All preprocessing vocabularies are fit on the training split and reused for validation and test, so comparisons across versions reflect model and pipeline changes rather than data partitioning differences.
 
-Note that our dataset scale (100,310 / 13,378 / 20,062) differs from the original sentence-level splits used by H\"am\"al\"ainen et al.~\cite{wnut2021dataset} (approximately 25,077 / 3,344 / 5,015 sentences), which reflects a post-level or expanded corpus. Results should therefore be interpreted within each study's own split rather than as a direct cross-study comparison; Section~\ref{sec:baseline-comparison} discusses this in detail.
+\textbf{Data augmentation (v1.2.2, optional).} Version 1.2.2 introduced a \texttt{ThaiTextAugmenter} module offering four sentence-level techniques: random deletion (probability $p=0.1$), random word swap, synonym replacement from a depression-domain lexicon, and random insertion. The augmenter can optionally up-sample the minority class to a target balanced ratio. In the factorial experiments reported here, augmentation was kept disabled to maintain a clean comparison baseline; it is left as an explicit next step for future work.
 
 %% -------------------------------------------------------------------
 \section{Experimental Setup}
@@ -179,11 +193,12 @@ This is especially important when AUC--ROC is high but accuracy/F1 at the defaul
 \subsection{Comparison with H\"am\"al\"ainen et al.\ Baseline}
 \label{sec:baseline-comparison}
 
-Table~\ref{tab:baseline-hamal} reproduces results from the original benchmark~\cite{wnut2021dataset} on their sentence-level splits. Thai BERT leads at 77.53\% overall accuracy and 79.70\% depression recall. Our best model (Maximum Entropy, Shared TF--IDF + BCE, 76.29\%) reaches within \textbf{1.24 percentage points} of this ceiling without any GPU or pre-trained language model. All comparisons in this section carry the caveat that our splits are post-level (100,310 / 13,378 / 20,062) while H\"am\"al\"ainen et al.\ use sentence-level splits ($\approx$25,077 / 3,344 / 5,015), so raw numbers are not directly comparable across the two studies.
+Table~\ref{tab:baseline-hamal} reproduces results from the original benchmark~\cite{wnut2021dataset}. Because our experiments use the \emph{identical} sentence-level splits (25,077 / 3,344 / 5,015), all accuracy numbers are directly comparable across the two studies. Thai BERT leads at 77.53\% overall accuracy and 79.70\% depression recall. Our best model (Maximum Entropy, Shared TF--IDF + BCE, 76.29\%) reaches within \textbf{1.24 percentage points} of this ceiling on the same test set and without any GPU or pre-trained language model.
 
 \begin{table}[ht]
 \centering
-\caption{Baseline results from H\"am\"al\"ainen et al.~\cite{wnut2021dataset} on sentence-level splits.}
+\renewcommand{\arraystretch}{1.3}
+\caption{Baseline results from H\"am\"al\"ainen et al.~\cite{wnut2021dataset}. Our experiments use the identical splits, so accuracy is directly comparable.}
 \label{tab:baseline-hamal}
 \begin{tabular}{lccc}
 \toprule
@@ -204,6 +219,7 @@ Table~\ref{tab:factorial} reports Accuracy and Depression Recall for all six mod
 
 \begin{table*}[ht]
 \centering
+\renewcommand{\arraystretch}{1.3}
 \caption{$2\times2$ Factorial results: Accuracy (\%) / Depression Recall (\%) per model and condition. SVM frozen to v1.2 reference in all conditions (degenerate under v1.2.2 preprocessing). Bold = row-wise best accuracy; $\ddagger$ = best depression recall per row.}
 \label{tab:factorial}
 \resizebox{\textwidth}{!}{%
@@ -229,6 +245,7 @@ SVM$^\dagger$ & \multicolumn{8}{c}{\textit{Degenerate (100\% depression predicti
 
 \begin{table}[ht]
 \centering
+\renewcommand{\arraystretch}{1.3}
 \caption{$2\times2$ Factorial results: AUC--ROC per model and condition (SVM excluded from factorial cells).}
 \label{tab:factorial-auc}
 \resizebox{\columnwidth}{!}{%
@@ -264,6 +281,7 @@ Focal Loss acts as a systematic \emph{minority-class amplifier}: it increases de
 
 \begin{table}[H]
 \centering
+\renewcommand{\arraystretch}{1.3}
 \caption{Effect of switching from BCE to Focal Loss (averaged over preprocessing). $\Delta$Acc and $\Delta$DR are in percentage points.}
 \label{tab:focal-delta}
 \begin{tabular}{lccc}
@@ -291,6 +309,7 @@ Table~\ref{tab:nb-ablation} isolates the effect of preprocessing for Naive Bayes
 
 \begin{table}[H]
 \centering
+\renewcommand{\arraystretch}{1.3}
 \caption{Controlled preprocessing ablation for Naive Bayes (single variable changed; loss function does not affect NB).}
 \label{tab:nb-ablation}
 \begin{tabular}{llccc}
@@ -316,6 +335,7 @@ The \textbf{v1.2 SVM} (shared TF--IDF, 5K features, \texttt{SGDClassifier}) prov
 
 \begin{table}[H]
 \centering
+\renewcommand{\arraystretch}{1.3}
 \caption{SVM stability: shared TF--IDF (v1.2) vs.\ model-specific preprocessing (v1.2.2 and all factorial conditions).}
 \label{tab:svm-compare}
 \begin{tabular}{llccc}
@@ -348,6 +368,7 @@ Table~\ref{tab:version-log} summarizes the major design change in each version.
 
 \begin{table}[H]
 \centering
+\renewcommand{\arraystretch}{1.3}
 \caption{Versioned experiments: main design intent per version, as documented in code/configuration. Archived result coverage varies by version.}
 \label{tab:version-log}
 \begin{tabular}{lp{0.32\linewidth}p{0.35\linewidth}}
@@ -358,8 +379,8 @@ v1.0   & Baselines + stacking   & Initial pipeline; base outputs as meta-feature
 v1.1   & Full model set         & Added SVM, NB; per-model hyperparameters \\
 v1.2   & Regularization         & Early stopping, gradient clipping, class weighting \\
 v1.2.1 & Feature engineering    & TF--IDF 10K + tri-grams; larger MLP \\
-v1.2.2 & Model-specific preproc.& 5K features; per-model vectorizers; focal loss configured for neural models \\
-Factorial & $2\times2$ factorial & Shared vs.\ MS $\times$ BCE vs.\ Focal; all 6 models + ensemble; SVM frozen to v1.2 \\
+v1.2.2 & Model-specific preproc.& 5K features; per-model vectorizers; Focal Loss for neural models; \texttt{ThaiTextAugmenter} added (optional) \\
+Factorial & $2\times2$ factorial & Shared vs.\ MS $\times$ BCE vs.\ Focal; all 6 models + ensemble; augmentation disabled; SVM frozen to v1.2 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -410,7 +431,7 @@ Several threats may limit the generalizability of our findings.
 
 \emph{Label noise and annotation subjectivity.} Depression-related content may be ambiguous; expert annotation in the source corpus~\cite{wnut2021dataset} reduces but does not eliminate this risk.
 
-\emph{Dataset scale and comparability.} Our post-level dataset (100,310 / 13,378 / 20,062) differs from the sentence-level splits in the baseline paper ($\approx$25,077 / 3,344 / 5,015). Raw accuracy numbers across the two studies are therefore not directly comparable.
+\emph{Single dataset and split.} All experiments use a single corpus (H\"am\"al\"ainen et al.~\cite{wnut2021dataset}, 25,077 / 3,344 / 5,015 sentences) with identical splits. While this enables direct comparison with the Thai BERT baseline, conclusions may not generalize to other Thai datasets, annotation schemes, or domain distributions. The data augmentation module introduced in v1.2.2 was disabled in all factorial runs; enabling it could expand the effective training size and alter model rankings.
 
 \emph{Feature limitation.} TF--IDF bag-of-words cannot capture contextual semantics. The 1--2\% accuracy gap between our best model (Maximum Entropy, 76.29\%) and Thai BERT (77.53\%) is consistent with this representational ceiling.
 
@@ -430,7 +451,7 @@ Several threats may limit the generalizability of our findings.
 
 This $2\times2$ factorial study produces four concrete findings.
 
-\textbf{Finding 1 (Best accuracy).} Maximum Entropy with Shared TF--IDF and BCE achieves 76.29\% accuracy and AUC--ROC 0.8463, closing the gap to Thai BERT (77.53\%) to 1.24 percentage points without any GPU or pre-trained language model. This sets a strong bag-of-words ceiling for this dataset and split.
+\textbf{Finding 1 (Best accuracy).} Maximum Entropy with Shared TF--IDF and BCE achieves 76.29\% accuracy and AUC--ROC 0.8463, closing the gap to Thai BERT (77.53\%) to 1.24 percentage points on the \emph{same} test set without any GPU or pre-trained language model. Because both studies use the identical sentence-level splits from H\"am\"al\"ainen et al.~\cite{wnut2021dataset}, this is a direct comparison, not an approximation across split regimes. It sets a measurable, reproducible bag-of-words ceiling for this corpus.
 
 \textbf{Finding 2 (Focal Loss trade-off).} Focal Loss is not a free lunch: it amplifies depression recall by an average of $+$4.17 percentage points across five neural models, but reduces average accuracy by $-$0.91 percentage points. The effect is extreme for Maximum Entropy (+17.57\,pp depression recall, $-$5.30\,pp accuracy). Practitioners who prioritize minimizing missed cases (high depression recall) should adopt Focal Loss for Maximum Entropy; those who need balanced accuracy should use BCE with validation-based threshold tuning (Eq.~\ref{eq:threshold}).
 
@@ -441,6 +462,25 @@ This $2\times2$ factorial study produces four concrete findings.
 \section*{Reproducibility}
 The repository includes model implementations, training scripts, and per-condition metrics outputs used to populate Tables~\ref{tab:factorial} and~\ref{tab:factorial-auc}. Each factorial condition is stored in a separate subdirectory (\texttt{factorial\_shared-bce}, \texttt{factorial\_shared-focal}, \texttt{factorial\_model\_specific-bce}, \texttt{factorial\_model\_specific-focal}) with timestamped JSON metrics files. The controlled NB ablation in Table~\ref{tab:nb-ablation} is fully reproducible by comparing the NB entries in \texttt{factorial\_shared-bce} and \texttt{factorial\_model\_specific-bce}.
 
+% conference papers do not normally have an appendix
+
+% use section* for acknowledgment
+\section*{Acknowledgment}
+
+The authors would like to thank the Department of Computer Science,
+Chiang Mai University, for supporting this research.
+This work used the Thai depression dataset released by H\"am\"al\"ainen et al.\
+under open access.
+
+% trigger a \newpage just before the given reference
+% number - used to balance the columns on the last page
+% adjust value as needed - may need to be readjusted if
+% the document is modified later
+%\IEEEtriggeratref{8}
+% The "triggered" command can be changed if desired:
+%\IEEEtriggercmd{\enlargethispage{-5in}}
+
+% references section
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 
