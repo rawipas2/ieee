@@ -1,11 +1,5 @@
-% IEEE MIPR 2026 -- IEEE IEEEtran Conference Template
-% 9th IEEE International Conference on Multimedia Information Processing and Retrieval
-% Bangkok, Thailand, 9--11 August 2026
-%
-% Based on bare_conf.tex V1.4b by Michael Shell
-% Page limit: 8 pages (regular paper); up to 2 extra pages at $150/page
-
 \documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
 
 % *** CITATION PACKAGES ***
 \usepackage{cite}
@@ -35,7 +29,7 @@
 
 \begin{document}
 
-\title{Model-Specific Preprocessing and Focal Loss for Thai Depression Text Classification: An Empirical Study}
+\title{An Empirical Study of Model-Specific Preprocessing and Focal Loss for Thai Depression Text Classification}
 
 \author{\IEEEauthorblockN{Rawipas Samoondee}
 \IEEEauthorblockA{Department of Computer Science\\
@@ -542,23 +536,13 @@ This $2\times2$ factorial study produces four concrete findings.
 \section*{Reproducibility}
 The repository includes model implementations, training scripts, and per-condition metrics outputs used to populate Tables~\ref{tab:factorial} and~\ref{tab:factorial-auc}. Each factorial condition is stored in a separate subdirectory (\texttt{factorial\_shared-bce}, \texttt{factorial\_shared-focal}, \texttt{factorial\_model\_specific-bce}, \texttt{factorial\_model\_specific-focal}) with timestamped JSON metrics files. The controlled NB ablation in Table~\ref{tab:nb-ablation} is fully reproducible by comparing the NB entries in \texttt{factorial\_shared-bce} and \texttt{factorial\_model\_specific-bce}.
 
-% conference papers do not normally have an appendix
 
-% use section* for acknowledgment
 \section*{Acknowledgment}
 
 The authors would like to thank the Department of Computer Science,
 Chiang Mai University, for supporting this research.
 This work used the Thai depression dataset released by H\"am\"al\"ainen et al.\
 under open access.
-
-% trigger a \newpage just before the given reference
-% number - used to balance the columns on the last page
-% adjust value as needed - may need to be readjusted if
-% the document is modified later
-%\IEEEtriggeratref{8}
-% The "triggered" command can be changed if desired:
-%\IEEEtriggercmd{\enlargethispage{-5in}}
 
 % references section
 \bibliographystyle{IEEEtran}
