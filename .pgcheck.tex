@@ -1,0 +1,408 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+% *** CITATION PACKAGES ***
+\usepackage{cite}
+
+% *** MATH PACKAGES ***
+\usepackage{amsmath,amssymb,amsfonts}
+
+% *** GRAPHICS RELATED PACKAGES ***
+
+\usepackage{graphicx}
+
+% *** TABLE PACKAGES ***
+\usepackage{booktabs}
+\usepackage{multirow}
+
+% *** FLOAT CONTROL ***
+\usepackage{float}
+
+% *** URL HANDLING (prevents reference overflow) ***
+\usepackage{url}
+
+% correct bad hyphenation here
+\hyphenation{op-tical net-works semi-conduc-tor}
+
+\begin{document}
+
+\title{An Empirical Study of Model-Specific Preprocessing and Focal Loss for Thai Depression Text Classification}
+
+\author{\IEEEauthorblockN{Rawipas Samoondee}
+\IEEEauthorblockA{Department of Computer Science\\
+Chiang Mai University\\
+Chiang Mai, Thailand\\
+Email: rawipass\_s@cmu.ac.th}
+\and
+\IEEEauthorblockN{Dussadee Praserttitipong}
+\IEEEauthorblockA{Department of Computer Science\\
+Chiang Mai University\\
+Chiang Mai, Thailand\\
+Email: dussadee.p@cmu.ac.th}}
+
+\maketitle
+
+% For peer review papers, you can put extra information on the cover
+% page as needed:
+% \ifCLASSOPTIONpeerreview
+% \begin{center} \bfseries EDICS Category: 3-BBND \end{center}
+% \fi
+%
+% For peerreview papers, this IEEEtran command inserts a page break and
+% creates the second title. It will be ignored for other modes.
+\IEEEpeerreviewmaketitle
+
+\begin{abstract}
+This paper presents a $2\times2$ factorial study crossing \emph{model-specific preprocessing} (shared TF--IDF vs.\ per-model features) with \emph{focal loss} (BCE vs.\ FL) for Thai depression text classification. Using the Thai blog dataset of H\"am\"al\"ainen et al.~\cite{wnut2021dataset} with identical sentence-level splits (25,077/3,344/5,015), we evaluate six models and a stacking ensemble. Maximum Entropy with shared TF--IDF and BCE achieves \textbf{76.29\%} accuracy (AUC--ROC 0.8463), within 1.24\,pp of Thai BERT (77.53\%) without any GPU or pre-trained model. Focal Loss amplifies depression recall (+17.57\,pp for MaxEnt) at the cost of accuracy ($-$5.30\,pp). Model-specific preprocessing benefits only Naive Bayes (+0.82\% accuracy). A follow-up augmentation experiment (lexical perturbation, \texttt{aug\_per\_sample}$\in\{0{-}3\}$) yields no consistent improvement (mean $\Delta$acc$=-0.14$\,pp), confirming that random perturbation is ineffective when the corpus is already near-balanced.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Thai NLP, depression detection, text classification, focal loss, class imbalance, model-specific preprocessing, factorial design, TF--IDF, data augmentation, stacking ensemble
+\end{IEEEkeywords}
+
+%% -------------------------------------------------------------------
+\section{Introduction}
+%% -------------------------------------------------------------------
+
+Depression affects hundreds of millions of people worldwide, and social media has opened a new avenue for passive, large-scale mental-health screening from self-expression text. Automated detection can complement clinical assessment by flagging at-risk individuals early, before a formal consultation. For Thai this task carries particular urgency: mental-health resources remain unevenly distributed and many users express distress in informal online writing where professional screening is unavailable. Text-based approaches therefore offer a scalable complement to conventional care, provided the underlying NLP pipeline is robust to the linguistic properties of Thai user-generated content.
+
+Thai presents preprocessing challenges that set it apart from well-studied languages such as English or Chinese. Thai does not use spaces to delimit word boundaries, making tokenization a non-trivial step that directly affects downstream feature quality. Social-media posts compound this with informal spelling, elongated characters, mixed-script words, and context-dependent slang. Depression-related datasets are also typically imbalanced, biasing standard classifiers toward the majority class and inflating accuracy while masking poor minority-class recall. These properties together make tokenization, feature construction, and loss design central methodological choices rather than routine implementation details.
+
+These observations motivate two core research questions: whether each model family should receive features aligned with its mathematical assumptions (e.g., count-based features for Naive Bayes versus TF--IDF for margin-based models), and whether focal loss can improve minority-class recall beyond standard binary cross-entropy~\cite{lin2017focalloss}. We address both through a $2\times2$ factorial experiment crossing Preprocessing (Shared TF--IDF vs.\ Model-Specific) and Loss Function (BCE vs.\ Focal Loss). Our contributions are: (i)~a preprocessing design separating shared Thai text normalization from per-model feature preparation, evaluated under full factorial conditions; (ii)~evidence that Focal Loss amplifies depression-class recall at the cost of overall accuracy; and (iii)~isolation of SVM calibration failure as a preprocessing-induced pathology.
+
+%% -------------------------------------------------------------------
+\section{Related Work}
+%% -------------------------------------------------------------------
+
+\subsection{Thai Depression Detection and Benchmark Corpora}
+H\"am\"al\"ainen et al.~\cite{wnut2021dataset} introduced the first openly available corpus for Thai depression detection, compiled from Storylog and personal blogs (bloggang.com, blogspot.com) with expert-verified inclusion criteria. The corpus contains 472 depressed and 472 non-depressed blog posts, split at the sentence level (75/10/15\%) into 25,077/3,344/5,015 sentences. Their baselines---bidirectional LSTM, LSTM+word2vec, Multilingual BERT, and Thai BERT---are summarized in Table~\ref{tab:baseline-hamal}. Thai BERT achieved the highest accuracy (77.53\%) and depression recall (79.70\%), though approximately 31\% of blog tokens were absent from the Wikipedia-trained embeddings, highlighting the domain gap between formal pre-training corpora and informal blog text.
+
+\subsection{Thai Word Segmentation and Preprocessing}
+Chormai et al.~\cite{chormai2019attacut} proposed AttaCut, a fast character-level neural word segmenter for Thai that achieves accuracy competitive with dictionary-based tools at significantly higher speed. Their work established that tokenization is a core methodological choice rather than a cosmetic step---a perspective central to our per-model feature design, where we freeze the vocabulary from the training split to prevent vocabulary drift across experimental conditions.
+
+\subsection{Class Imbalance, Focal Loss, and Probability Calibration}
+Lin et al.~\cite{lin2017focalloss} introduced focal loss, $\mathrm{FL}(p_t) = -\alpha(1-p_t)^{\gamma}\log p_t$, which down-weights easy examples and focuses training on hard ones. Originally proposed for object detection, the mechanism applies directly to text classification under imbalance. We adopt it as a drop-in BCE replacement for all neural models.
+
+Platt~\cite{platt1999probabilities} showed that SVM decision outputs can be calibrated via a learned sigmoid. Niculescu-Mizil and Caruana~\cite{niculescu2005calibration} demonstrated that many classifiers produce poorly calibrated probabilities despite strong AUC--ROC, explaining why high AUC--ROC can co-exist with poor thresholded accuracy in our experiments. This motivates validation-based threshold tuning as a post-processing step.
+
+\subsection{Lightweight Adaptation under Constrained Learning}
+Beyond loss design, a complementary line of work studies lightweight adaptation and prompt-/optimization-based strategies that improve models under constrained learning settings without heavy retraining\footnote{\url{https://ieeexplore.ieee.org/abstract/document/11050702}}. Our emphasis on shared, low-cost feature pipelines and a drop-in loss function is aligned with this resource-constrained perspective, where the goal is competitive performance without GPU-scale pre-training.
+
+%% -------------------------------------------------------------------
+\section{Methods}
+%% -------------------------------------------------------------------
+
+\subsection{Preprocessing: Shared vs.\ Model-Specific}
+We define a preprocessing pipeline with \emph{shared} steps applied to all models and \emph{model-specific} steps applied per model family. This organization follows the v1.2.2 repository design, where Thai text is tokenized once and then routed through model-appropriate feature preparation paths instead of forcing all learners to consume the same representation.
+
+\textbf{Shared steps:}
+(1) Unicode normalization; (2) whitespace cleanup; (3) optional repetition reduction; (4) Thai tokenization~\cite{chormai2019attacut}.
+
+\textbf{Model-specific steps:}
+\begin{itemize}
+  \item \textbf{SVM:} TF--IDF features followed by chi-squared feature selection and L2 normalization, reducing noisy dimensions and improving efficiency.
+  \item \textbf{Naive Bayes:} count-based unigram features, which match the non-negative count assumptions of Multinomial Naive Bayes better than generic TF--IDF.
+  \item \textbf{Maximum Entropy and neural models:} TF--IDF features with the vocabulary frozen from the training split; neural models also consume TF--IDF features to maintain comparability across model families.
+  \item \textbf{Stacking ensemble:} uses base-model predicted probabilities/logits as meta-features.
+\end{itemize}
+
+\subsection{Models}
+We evaluate six base models and one ensemble:
+\begin{enumerate}
+  \item SVM (linear margin classifier implemented with \texttt{SGDClassifier} hinge loss in v1.2.2)
+  \item Neural Network (PyTorch MLP)
+  \item Deep Learning (deeper PyTorch MLP)
+  \item Naive Bayes (Multinomial Naive Bayes)
+  \item Bayesian Network (Bayesian neural network with variational inference)
+  \item Maximum Entropy (logistic regression)
+  \item Stacking Ensemble (meta-learner on base predictions)
+\end{enumerate}
+
+\subsection{Focal Loss}
+For all gradient-trained models---the neural networks and Maximum Entropy (logistic regression)---we consider focal loss as an alternative to standard binary cross-entropy~\cite{lin2017focalloss}. Let $p_t$ be the model probability assigned to the true class. Focal loss is:
+\begin{equation}
+\label{eq:focal-loss}
+\mathrm{FL}(p_t) = -\alpha (1 - p_t)^{\gamma} \log(p_t),
+\end{equation}
+where $\alpha \in (0,1)$ balances class weights and $\gamma \ge 0$ focuses learning on hard examples. Focal loss is introduced as a drop-in replacement for BCE so that the rest of the training loop remains stable while the loss emphasizes hard and minority-class examples. Because the objective is optimized by gradient descent, the same substitution applies unchanged to logistic-regression MaxEnt; analytic learners such as Multinomial Naive Bayes have no loss term to replace and are therefore invariant to this factor.
+
+\subsection{Factorial Experiment Design}
+\label{sec:continuation}
+
+The $2\times2$ factorial experiment crosses two binary factors across all six base models and the stacking ensemble:
+
+\textbf{Factor A --- Preprocessing:} (A1) \emph{Shared TF--IDF} applies a single TF--IDF vectorizer to every model; (A2) \emph{Model-Specific} routes each model to its aligned feature type (Count for Naive Bayes, chi-squared + L2 TF--IDF for SVM, shared TF--IDF otherwise).
+
+\textbf{Factor B --- Loss Function:} (B1) \emph{BCE} uses standard binary cross-entropy for neural models; (B2) \emph{Focal Loss} uses Eq.~\ref{eq:focal-loss} with $\alpha=0.25$, $\gamma=2$. Naive Bayes is not affected by loss function (it is fit analytically), so its scores are identical across B1 and B2 within the same Factor A level.
+
+\textbf{SVM policy:} Under both A1 and A2, the v1.2.2 SVM exhibits classification collapse (Section~\ref{sec:svm-stable}). The SVM is therefore frozen at its v1.2 result (shared TF--IDF, \texttt{SGDClassifier}) in all four factorial cells; this result is reported separately rather than averaged into the factorial means.
+
+The four conditions---\emph{Shared+BCE}, \emph{Shared+Focal}, \emph{MS+BCE}, and \emph{MS+Focal}---are reported in Section~\ref{sec:factorial-results}.
+
+\subsection{Data Augmentation (v2)}
+\label{sec:augmentation-method}
+
+Version 2 extends the factorial study by activating the \texttt{ThaiTextAugmenter} module introduced in v1.2.2. The augmenter applies four sentence-level perturbation techniques to the \emph{training split only}:
+\begin{itemize}
+  \item \textbf{Random deletion:} each token in a sentence is independently deleted with probability $p = 0.1$.
+  \item \textbf{Random swap:} two randomly selected tokens in the sentence are swapped.
+  \item \textbf{Synonym replacement:} randomly selected tokens are replaced with synonyms drawn from a depression-domain lexicon.
+  \item \textbf{Random insertion:} a synonym of a randomly selected token is inserted at a random position.
+\end{itemize}
+
+Because the training split is nearly balanced (depression: 12,837; non-depression: 12,240; gap~$= 597$), the augmenter operates with \texttt{balance\_classes=True}, which restricts augmentation to the minority class (non-depression) to close the imbalance gap. With \texttt{aug\_per\_sample} $\in \{0, 1, 2, 3\}$, the augmented training sizes are 25,077 (baseline), 25,674 ($+$597), 26,271 ($+$1,194), and 26,868 ($+$1,791). All v2 conditions use Model-Specific preprocessing and Focal Loss (the MS+Focal condition from the factorial), providing a controlled extension of that single factorial cell.
+
+%% -------------------------------------------------------------------
+\section{Dataset and Split Protocol}
+%% -------------------------------------------------------------------
+
+\subsection{Task Definition}
+We consider binary text classification: given a Thai text instance $x$, predict $y \in \{0,1\}$ where $1$ indicates depression-related content.
+
+\subsection{Corpus Provenance and Splits}
+We use the dataset of H\"am\"al\"ainen et al.~\cite{wnut2021dataset} with the \emph{identical} sentence-level splits: Train 25,077 (depression: 12,837 / non-depression: 12,240), Validation 3,344, Test 5,015. All preprocessing vocabularies are fit on the training split only. Augmentation was disabled in factorial runs; Version~2 activates lexical augmentation (Section~\ref{sec:v2-results}).
+
+%% -------------------------------------------------------------------
+\section{Experimental Setup}
+%% -------------------------------------------------------------------
+
+\subsection{Implementation Notes}
+All experiments follow the same train/validation/test split and compute Accuracy, Precision, Recall, F1, and AUC--ROC on the test set. In the archived v1.2.2 code, SVM is implemented as a linear hinge-loss classifier via \texttt{SGDClassifier}, Naive Bayes uses \texttt{MultinomialNB}, and neural models use PyTorch with Adam-family optimization. For SVM, the stored AUC--ROC is derived from post-hoc sigmoid-transformed decision scores rather than from a separately learned probability calibrator.
+
+\subsection{Evaluation Metrics}
+We report Accuracy, Precision, Recall, F1-score, and AUC--ROC. Because the dataset is imbalanced, AUC--ROC serves as a threshold-independent discrimination measure, while F1 and Accuracy are reported at both the default threshold (0.5) and a validation-tuned threshold $\tau^*$.
+
+\subsection{Decision Threshold Selection}
+\label{sec:threshold-eq}
+For probabilistic models producing $\hat{p}(y=1\mid x)$, a validation-tuned threshold $\tau$ can be chosen to maximize a target metric:
+\begin{equation}
+\label{eq:threshold}
+\tau^* = \arg\max_{\tau \in [0,1]} \; \mathrm{F1}\big(\mathbb{I}[\hat{p}(y=1\mid x) \ge \tau]\big).
+\end{equation}
+This is especially important when AUC--ROC is high but accuracy/F1 at the default threshold is low, as seen in SVM configurations. All thresholds are tuned \emph{exclusively} on the validation split via Eq.~\ref{eq:threshold} and then applied unchanged to the held-out test set; results reported at the default operating point use $\tau=0.5$. Test-set labels are never used for tuning.
+
+%% -------------------------------------------------------------------
+\section{Results}
+%% -------------------------------------------------------------------
+
+\subsection{Comparison with H\"am\"al\"ainen et al.\ Baseline}
+\label{sec:baseline-comparison}
+
+Table~\ref{tab:baseline-hamal} reproduces results from the original benchmark~\cite{wnut2021dataset}. Because our experiments use the \emph{identical} sentence-level splits (25,077 / 3,344 / 5,015), all accuracy numbers are directly comparable across the two studies. Thai BERT leads at 77.53\% overall accuracy and 79.70\% depression recall. Our best model (Maximum Entropy, Shared TF--IDF + BCE, 76.29\%) reaches within \textbf{1.24 percentage points} of this ceiling on the same test set and without any GPU or pre-trained language model.
+
+\begin{table}[ht]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\caption{Baseline results from H\"am\"al\"ainen et al.~\cite{wnut2021dataset}. Our experiments use the identical splits, so accuracy is directly comparable.}
+\label{tab:baseline-hamal}
+\begin{tabular}{lccc}
+\toprule
+Model & Overall Acc. & Depr.\ Recall & Non-depr.\ Recall \\
+\midrule
+LSTM            & 76.19\% & 77.05\% & 75.29\% \\
+LSTM + word2vec & 75.69\% & 74.44\% & \textbf{77.00\%} \\
+Multilingual BERT & 75.06\% & 79.11\% & 70.80\% \\
+Thai BERT       & \textbf{77.53\%} & \textbf{79.70\%} & 75.25\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Full 2$\times$2 Factorial Results}
+\label{sec:factorial-results}
+
+Table~\ref{tab:factorial} reports Accuracy and Depression Recall for all six models under the four factorial conditions. The SVM is excluded from the factorial (degenerate in all four conditions; see Section~\ref{sec:svm-stable}) and its v1.2 stable result is provided separately for reference. Bold entries mark the best value per row.
+
+\begin{table*}[ht]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\caption{$2\times2$ Factorial results: Accuracy (\%) / Depression Recall (\%) per model and condition. Within every condition, the \emph{left} sub-column is Accuracy (Acc) and the \emph{right} sub-column is Depression Recall (DR). SVM frozen to v1.2 reference in all conditions (degenerate under v1.2.2 preprocessing). Bold = row-wise best accuracy; the symbol $\ddagger$ (not a plus sign) marks the best depression recall per row.}
+\label{tab:factorial}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l|cc|cc|cc|cc|cc}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Shared + BCE}} & \multicolumn{2}{c}{\textbf{Shared + Focal}} & \multicolumn{2}{c}{\textbf{MS + BCE}} & \multicolumn{2}{c}{\textbf{MS + Focal}} & \multicolumn{2}{c}{\textit{SVM v1.2 ref.}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(lr){10-11}
+Model & Acc & DR & Acc & DR & Acc & DR & Acc & DR & Acc & DR \\
+\midrule
+Bayesian Net & 74.16 & 77.05 & 74.06 & 84.30$^\ddagger$ & \textbf{74.54} & 75.93 & 74.54 & 83.02 & -- & -- \\
+Deep Learning & 73.94 & 81.11 & 74.14 & 82.59$^\ddagger$ & \textbf{74.66} & 73.59 & 74.20 & 79.04 & -- & -- \\
+Max.\ Entropy & \textbf{76.29} & 78.42 & 70.99 & 95.99$^\ddagger$ & \textbf{76.29} & 78.50 & 70.97 & 95.83 & -- & -- \\
+Naive Bayes & 75.35 & 76.78 & 75.35 & 76.78 & \textbf{76.17} & \textbf{77.56}$^\ddagger$ & \textbf{76.17} & \textbf{77.56}$^\ddagger$ & -- & -- \\
+Neural Net & 74.02 & 76.04 & 74.14 & 77.41 & 74.04 & 75.61 & \textbf{74.08} & 79.98$^\ddagger$ & -- & -- \\
+Ensemble & 73.82 & 80.95$^\ddagger$ & 73.86 & 77.52 & \textbf{74.80} & 73.16 & 74.38 & 75.22 & -- & -- \\
+SVM$^\dagger$ & \multicolumn{8}{c}{\textit{Degenerate (100\% depression predictions) in all four conditions}} & 75.19 & 81.89 \\
+\midrule
+\textit{Avg (6, excl.\ SVM)} & \textit{74.60} & \textit{78.39} & \textit{73.76} & \textit{82.43} & \textit{75.03} & \textit{75.72} & \textit{74.06} & \textit{81.78} & -- & -- \\
+\bottomrule
+\multicolumn{11}{l}{MS = Model-Specific preprocessing; DR = Depression Recall (\%); $^\dagger$ frozen to v1.2 reference; AUC--ROC per cell in Table~\ref{tab:factorial-auc}.}
+\end{tabular}}
+\end{table*}
+
+\begin{table}[ht]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\caption{$2\times2$ Factorial results: AUC--ROC per model and condition (SVM excluded from factorial cells).}
+\label{tab:factorial-auc}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+Model & Shared+BCE & Shared+Focal & MS+BCE & MS+Focal \\
+\midrule
+Bayesian Net  & 0.8278 & 0.8277 & 0.8290 & \textbf{0.8294} \\
+Deep Learning & 0.8182 & 0.8238 & \textbf{0.8252} & 0.8239 \\
+Max.\ Entropy & \textbf{0.8463} & 0.8463 & 0.8462 & \textbf{0.8464} \\
+Naive Bayes   & 0.8356 & 0.8356 & \textbf{0.8459} & \textbf{0.8459} \\
+Neural Net    & 0.8157 & 0.8200 & 0.8190 & \textbf{0.8197} \\
+Ensemble      & 0.8026 & 0.8145 & 0.7944 & \textbf{0.8229} \\
+\midrule
+\textit{Avg (6)} & \textit{0.8244} & \textit{0.8280} & \textit{0.8266} & \textit{0.8314} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Main Effects and Interaction}
+\label{sec:main-effects}
+
+\textbf{Preprocessing main effect.} Averaging over BCE and Focal within each preprocessing level, Model-Specific preprocessing yields a mean accuracy of 74.54\% vs.\ 74.18\% for Shared ($+$0.37\,pp). The effect is concentrated in Naive Bayes ($+$0.82\,pp accuracy, $+$0.78\,pp depression recall) because only Naive Bayes receives a truly distinct feature type (Count vs.\ TF--IDF); the other five models draw from the same shared TF--IDF source in both conditions. The reported preprocessing ``main effect'' therefore reduces to a single-model (Naive Bayes) effect and should not be read as a general advantage of model-specific routing: under both Factor~A levels the remaining five models consume identical TF--IDF arrays, so their contribution to the contrast is zero by construction.
+
+\textbf{Loss function main effect.} Averaging over preprocessing levels, BCE yields mean accuracy 74.81\% vs.\ 73.91\% for Focal Loss ($-$0.91\,pp). However, Focal Loss increases mean AUC--ROC from 0.8255 to 0.8297 ($+$0.42 points) and mean depression recall from 77.06\% to 82.11\% ($+$5.05\,pp), confirming that Focal Loss shifts the operating point of the trained models toward minority-class sensitivity at the cost of overall accuracy.
+
+\textbf{Interaction.} The Preprocessing $\times$ Loss interaction is dominated by Maximum Entropy. Switching MaxEnt from BCE to Focal Loss reduces its accuracy by 5.30\,pp in both preprocessing conditions (76.29\%$\rightarrow$70.99\% and 76.29\%$\rightarrow$70.97\%), while boosting its depression recall by 17.57\,pp (78.42\%$\rightarrow$95.99\%). No other model exhibits an interaction of comparable magnitude, indicating that the Focal Loss effect is model-family-dependent rather than universal. We attribute MaxEnt's outsized sensitivity to its being a single linear model with one convex optimum: down-weighting easy majority (non-depression) examples shifts its lone global decision boundary wholesale toward the minority class, whereas the over-parameterized neural networks absorb the same reweighting within redundant capacity and move their operating point far less.
+
+\subsection{Focal Loss: Depression Recall Amplification vs. Accuracy Trade-off}
+\label{sec:focal-analysis}
+
+Focal Loss acts as a systematic \emph{minority-class amplifier}: it increases depression recall for every neural model, but at a cost in overall accuracy that varies strongly by model family. Table~\ref{tab:focal-delta} shows the per-model change from BCE to Focal Loss (averaged over preprocessing conditions).
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\caption{Effect of switching from BCE to Focal Loss (averaged over preprocessing). $\Delta$Acc and $\Delta$DR are in percentage points.}
+\label{tab:focal-delta}
+\begin{tabular}{lccc}
+\toprule
+Model & $\Delta$Acc & $\Delta$DR & $\Delta$AUC \\
+\midrule
+Bayesian Net  & $-$0.07 & $+$7.07 & $+$0.02 \\
+Deep Learning & $+$0.23 & $+$1.55 & $+$0.00 \\
+Max.\ Entropy & $-$5.30 & $+$17.57 & $+$0.00 \\
+Naive Bayes   & 0.00   & 0.00    & 0.00 \\
+Neural Net    & $+$0.06 & $+$3.87 & $+$0.02 \\
+Ensemble      & $-$0.09 & $-$5.02 & $+$0.16 \\
+\midrule
+\textit{Mean (6)} & \textit{$-$0.86} & \textit{$+$4.17} & \textit{$+$0.03} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For Maximum Entropy, Focal Loss yields 95.99\% depression recall but only 44.77--44.89\% non-depression recall, nearly doubling false positives. In clinical screening where missing cases is costlier than over-referring, this may be desirable; for balanced deployment, BCE with threshold tuning is preferable.
+
+\subsection{Controlled Ablation: Naive Bayes Preprocessing}
+\label{sec:sensitivity}
+
+Table~\ref{tab:nb-ablation} isolates the effect of preprocessing for Naive Bayes. In both the Shared and Model-Specific conditions, all hyperparameters ($\alpha=0.5$, 5K features, fixed vocabulary) remain constant; only the feature type changes. Naive Bayes is the only model for which the factorial conditions produce different results within BCE (and also within Focal), since it is the only model receiving a genuinely distinct feature type under Model-Specific preprocessing.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\caption{Controlled preprocessing ablation for Naive Bayes (single variable changed; loss function does not affect NB).}
+\label{tab:nb-ablation}
+\begin{tabular}{llccc}
+\toprule
+Preprocessing & Features & Acc. & Depr.\ Rec. & AUC \\
+\midrule
+Shared   & TF-IDF (5K)  & 75.35\% & 76.78\% & 0.8356 \\
+Model-Specific & Count (unigram) & \textbf{76.17\%} & \textbf{77.56\%} & \textbf{0.8459} \\
+\midrule
+\multicolumn{2}{l}{\textit{Improvement}} & $+$0.82\% & $+$0.78\% & $+$0.0103 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The $+$0.82\% gain is interpretable: count-based unigrams satisfy Multinomial NB's non-negativity assumptions more faithfully than IDF-transformed features. This is the most causally clean result, changing exactly one variable.
+
+\subsection{SVM: Stable v1.2 Reference and v1.2.2 Calibration Failure}
+\label{sec:svm-stable}
+
+Under model-specific preprocessing (chi-squared + L2), the SVM predicts depression for every instance in all four factorial conditions (accuracy$=$51.19\%, AUC--ROC$=$0.7837). Crucially, an AUC--ROC of 0.7837 lies far above chance (0.50), so the decision function still \emph{ranks} instances correctly; the collapse is a pure threshold/calibration artifact---the chi-squared\,+\,L2 rescaling shifts the score distribution so the default $0.5$ cut falls below every score---rather than a loss of discriminative information. Two standard remedies follow directly: (i)~tuning the \texttt{SGDClassifier} regularization strength ($\alpha$), which sets the score scale, and (ii)~inline Platt calibration~\cite{platt1999probabilities} or validation-set threshold tuning (Eq.~\ref{eq:threshold}). The \textbf{v1.2 SVM} (shared TF--IDF, 5K features), whose AUC--ROC is read from a post-hoc sigmoid (Platt-style) transform of its decision scores, provides the stable reference: 75.19\% accuracy, 81.89\% depression recall, AUC--ROC 0.8307. We report this stable reference and leave a fully re-calibrated model-specific SVM to future work; until then the v1.2.2 SVM is excluded from factorial analysis.
+
+\subsection{V2: Effect of Data Augmentation}
+\label{sec:v2-results}
+
+Version 2 holds preprocessing (Model-Specific) and loss function (Focal Loss) constant, varying only \texttt{aug\_per\_sample} $\in \{0, 1, 2, 3\}$. Simple lexical augmentation does \emph{not} improve overall accuracy: changes are within $\pm$1.14\,pp, and no model gains consistently. Table~\ref{tab:v2-delta} summarizes per-model deltas at aug$\times$3.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\caption{V2 delta: aug$\times$3 minus baseline (aug$\times$0). Values in percentage points. Positive $\Delta$Acc = accuracy gain from augmentation.}
+\label{tab:v2-delta}
+\begin{tabular}{lcc}
+\toprule
+Model & $\Delta$Acc (pp) & $\Delta$DR (pp) \\
+\midrule
+Bayesian Net  & $-$0.08 & $-$1.01 \\
+Deep Learning & $-$0.54 & $+$0.51 \\
+Max.\ Entropy & $+$1.14 & $-$0.89 \\
+Naive Bayes   & $-$0.74 & $-$3.31 \\
+Neural Net    & $-$0.18 & $+$1.91 \\
+Ensemble      & $-$0.46 & $+$1.95 \\
+\midrule
+\textit{Mean (6)} & \textit{$-$0.14} & \textit{$-$0.14} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+With a class gap of only 2.4\%, synthetic perturbations add noise rather than semantic coverage. Back-translation or paraphrase generation is recommended for future work.
+
+%% -------------------------------------------------------------------
+\section{Implementation Notes}
+\label{sec:versioned}
+%% -------------------------------------------------------------------
+
+Key methodological safeguards include: (i)~freezing the TF--IDF vocabulary from the training split to prevent drift; (ii)~validation-based threshold tuning (Eq.~\ref{eq:threshold}) for models with high AUC--ROC but poor thresholded accuracy; and (iii)~out-of-fold predictions for ensemble meta-features to prevent leakage. Fig.~\ref{fig:roc-pr} shows ROC and PR curves for the v1.2.2 models.
+
+\begin{figure}[H]
+\centering
+\IfFileExists{roc_pr_curves_all_models.png}{%
+  \includegraphics[width=\columnwidth]{roc_pr_curves_all_models}%
+}{%
+  \fbox{\parbox[c][0.22\textheight][c]{0.9\columnwidth}{\centering ROC/PR curves\\Upload: \texttt{roc\_pr\_curves\_all\_models.png}}}%
+}%
+\caption{ROC (left) and PR (right) curves. Naive Bayes shows stronger ranking than SVM, consistent with its superior thresholded accuracy.}
+\label{fig:roc-pr}
+\end{figure}
+
+
+%% -------------------------------------------------------------------
+\section{Threats to Validity}
+%% -------------------------------------------------------------------
+
+Several threats limit generalizability. \emph{Single dataset and split:} all experiments use one corpus~\cite{wnut2021dataset} with one fixed split, and conclusions may not transfer to other Thai datasets or annotation schemes. \emph{No multi-seed variance or significance tests:} we report single-run point estimates without standard deviations or hypothesis tests, so small gains (e.g., the $+0.37$\,pp preprocessing effect) should be read as suggestive rather than significant. The convex/analytic learners (Naive Bayes, Maximum Entropy) are effectively seed-insensitive, so seed variance is confined to the stochastic neural models; characterizing it with multi-seed runs and a paired test (McNemar's test or bootstrap confidence intervals) is left to future work. \emph{Possible sentence-level leakage:} to preserve direct comparability we reuse the original published sentence-level splits, so sentences from the same blog post or author may fall in both train and test, which can inflate absolute scores; post- or author-level splitting is recommended for future benchmarking. \emph{Feature ceiling:} TF--IDF cannot capture contextual semantics, consistent with the 1.24\,pp gap to Thai BERT. \emph{SVM exclusion:} the SVM collapses under model-specific preprocessing (Section~\ref{sec:svm-stable}), so its factorial interaction cannot be measured. \emph{Model-dependent Focal Loss effect:} the large recall gain for MaxEnt (+17.57\,pp) does not generalize uniformly to other model families. \emph{Partial ablation scope:} only Naive Bayes receives a genuinely distinct feature type under MS preprocessing; the preprocessing main effect is therefore dominated by NB.
+
+%% -------------------------------------------------------------------
+\section{Conclusion}
+%% -------------------------------------------------------------------
+
+This $2\times2$ factorial study yields five findings.
+\textbf{(1)~Best accuracy.} Maximum Entropy with Shared TF--IDF and BCE achieves 76.29\% accuracy (AUC--ROC 0.8463), within 1.24\,pp of Thai BERT (77.53\%)~\cite{wnut2021dataset} on the same splits---without any GPU or pre-trained model.
+\textbf{(2)~Focal Loss trade-off.} Focal Loss amplifies depression recall ($+$4.17\,pp mean) but reduces accuracy ($-$0.91\,pp mean). The effect is extreme for MaxEnt ($+$17.57\,pp recall, $-$5.30\,pp accuracy). Practitioners prioritizing sensitivity should use Focal Loss; those needing balanced accuracy should use BCE with threshold tuning.
+\textbf{(3)~Preprocessing is model-specific.} Only Naive Bayes benefits from model-specific features ($+$0.82\% accuracy); shared TF--IDF is near-optimal for all other families.
+\textbf{(4)~SVM requires calibration.} SVM collapses under model-specific preprocessing; the v1.2 shared-TF--IDF reference (75.19\%, AUC 0.8307) remains stable. Platt calibration~\cite{platt1999probabilities} is needed before re-inclusion.
+\textbf{(5)~Lexical augmentation is ineffective on a near-balanced corpus.} Mean $\Delta$acc at aug$\times$3 is $-$0.14\,pp. With a 2.4\% class gap, the bottleneck is semantic diversity, not class count; back-translation or paraphrase generation is the recommended next step.
+
+\section*{Reproducibility}
+The repository includes per-condition metrics in separate subdirectories with timestamped JSON files. The NB ablation (Table~\ref{tab:nb-ablation}) is reproducible by comparing NB entries across \texttt{factorial\_shared-bce} and \texttt{factorial\_model\_specific-bce}. To support exact reproduction we will release the preprocessing and training scripts together with the frozen vocabulary settings used throughout: a TF--IDF/count vocabulary of 5{,}000 features fit on the training split only, Multinomial NB smoothing $\alpha=0.5$, and focal-loss parameters $\alpha=0.25$, $\gamma=2$.
+
+
+\section*{Acknowledgment}
+
+The authors would like to thank the Department of Computer Science,
+Chiang Mai University, for supporting this research.
+This work used the Thai depression dataset released by H\"am\"al\"ainen et al.\
+under open access.
+
+% references section
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
